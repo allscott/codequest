@@ -46,6 +46,41 @@ def _global_tip(code):
     return (f" TIP: {fn}() changes {name}, but it has no  global {name}  line, so Python makes a separate "
             f"copy that disappears. Add  global {name}  as the first line inside {fn}().")
 
+_OPS = {"Gt": ">", "Lt": "<", "GtE": ">=", "LtE": "<=", "Eq": "==", "NotEq": "!="}
+_SAY = {">": "more than", "<": "less than", ">=": "at least", "<=": "at most"}
+
+def _cmp_tip(code, name, op, num):
+    """Explain the usual comparison mix-ups when the task means  name op num."""
+    import ast
+    try:
+        tree = ast.parse(code)
+    except Exception:
+        return None
+    seen = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Compare) and len(n.ops) == 1:
+            a, b, o = n.left, n.comparators[0], _OPS.get(type(n.ops[0]).__name__)
+            if isinstance(b, ast.Name) and b.id == name and isinstance(a, ast.Constant):
+                a, b = b, a
+                o = {">": "<", "<": ">", ">=": "<=", "<=": ">="}.get(o, o)
+            if isinstance(a, ast.Name) and a.id == name and isinstance(b, ast.Constant) and isinstance(b.value, (int, float)):
+                seen.append((o, b.value))
+    want = f"{name} {op} {num}"
+    if not seen:
+        return None
+    o, k = seen[0]
+    if o in ("==", "!="):
+        return (f"{o} means EXACTLY equal, so your check only matches the one number {k}. "
+                f"The task says {_SAY[op]} {num}, which means lots of numbers. Use {op} instead: {want}")
+    if k != num:
+        return f"Compare with {num}, the number in the task, not {k}. Like this: {want}"
+    if o != op and o[0] != op[0]:
+        return f"That's backwards: {o} means {_SAY.get(o, o)}. The task says {_SAY[op]} {num}, so use {want}"
+    if o != op:
+        extra = f" {op} does NOT count {num} itself." if op in (">", "<") else f" {op} also counts {num} itself."
+        return f"Almost! {_SAY[op].capitalize()} {num} is written {want}, not {name} {o} {num}.{extra}"
+    return None
+
 def _run_level(code, setup, check, mode, inject_json="null"):
     global _live
     inject = json.loads(inject_json)
@@ -62,6 +97,7 @@ def _run_level(code, setup, check, mode, inject_json="null"):
             "rerun": lambda setup=setup, inject=inject: stage.run(code, setup, inject),
             "call": stage.call, "frame": stage.frame, "sim": stage.sim, "Rect": stage.Rect, "Actor": stage.Actor, "math": __import__("math"),
             "uses": lambda *w: stage.uses(bare, *w),
+            "cmp_tip": lambda name, op, num: _cmp_tip(code, name, op, num),
             "COLORS": stage.COLORS, "random": __import__("random"),
             "imgs": _imgs, "texts": _texts, "capture": stage.capture, "count": lambda cmds, k: sum(1 for c in cmds if c[0] == k),
         }

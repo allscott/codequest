@@ -280,19 +280,24 @@ def check():
 {
   id: "speed", world: 2, title: "Speed Trap", type: "code", mode: "console",
   story: "Your kart game needs a speed warning. The game sets speed.",
-  learn: `<p>Same pattern as before: <code>if</code>, the check, a colon, then an indented line.</p>`,
-  task: `If <code>speed</code> is more than 100, print <code>Too fast!</code>`,
+  learn: `<p>Same pattern as before: <code>if</code>, the check, a colon, then an indented line.</p><p>Comparing numbers, just like the MakeCode compare blocks:</p><pre>speed > 100    more than 100
+speed < 100    less than 100
+speed >= 100   100 or more
+speed == 100   EXACTLY 100 (only that one number)</pre>`,
+  task: `If <code>speed</code> is more than 100, print <code>Too fast!</code><br>Your code has to work for <b>any</b> speed, not just one number.`,
   starter: `# speed is set by the game\n`,
   inject: { speed: 120 },
   check: `
 def check():
-    for s, should in ((150, True), (101, True), (100, False), (40, False)):
+    for s, should in ((120, True), (150, True), (101, True), (100, False), (40, False)):
         t = rerun(inject={"speed": s})
         if t.error:
             return False, t.error
         said = any("too fast" in l.lower() for l in t.lines)
         if said != should:
-            return False, f"When speed is {s}, it {'should' if should else 'should NOT'} print Too fast!"
+            tip = cmp_tip("speed", ">", 100)
+            base = f"I tested speed = {s}: it {'should' if should else 'should NOT'} print Too fast!"
+            return False, base + (" 💡 " + tip if tip else " I test lots of speeds, so the check must work for every number over 100.")
     return True, "Speed trap works! 🏎️"
 `,
   hints: ["More than means >", "if speed > 100:", 'if speed > 100:\n    print("Too fast!")'],
@@ -313,7 +318,8 @@ def check():
             return False, t.error
         if len(t.lines) != 1 or want not in t.lines[0].lower():
             msg = "Low health!" if "low" in want else "You're fine!"
-            return False, f"When health is {h}, it should print just: {msg}"
+            tip = cmp_tip("health", "<", 30)
+            return False, f"I tested health = {h}: it should print just: {msg}" + (" 💡 " + tip if tip else "")
     return True, "If/else mastered. Your code picks one path, never both."
 `,
   hints: ["Add an else: line.", "else: lines up with if (no spaces in front). Its print is indented.", 'else:\n    print("You\'re fine!")'],
@@ -568,7 +574,8 @@ def check():
     if not uses("while"):
         return False, "Use a while loop."
     if ns.get("jumps") != 7:
-        return False, f"jumps should end at 7, but it's {ns.get('jumps')}. Each time around: fuel goes down 15, jumps goes up 1."
+        tip = cmp_tip("fuel", ">", 0)
+        return False, f"jumps should end at 7, but it's {ns.get('jumps')}. " + (tip if tip else "Each time around: fuel goes down 15, jumps goes up 1.")
     if "jumps" in [l.lower() for l in lines]:
         return False, 'You printed the WORD jumps. Quotes mean "show these exact letters." Take the quotes away to show what is inside the variable: print(jumps)'
     if not lines or lines[-1] != "7":
@@ -590,6 +597,8 @@ def check():
     if ns.get("weeks") == 1:
         return False, "weeks only went up once. Is weeks = weeks + 1 indented inside the loop?"
     if ns.get("weeks") != 8 or ns.get("savings") != 56:
+        tip = cmp_tip("savings", "<", 50)
+        if tip: return False, tip
         return False, f"weeks should end at 8 (savings 56). Yours: weeks={ns.get('weeks')}, savings={ns.get('savings')}"
     if "weeks" in [l.lower() for l in lines]:
         return False, 'You printed the WORD weeks. Quotes mean "show these exact letters." Take the quotes away to show what is inside the variable: print(weeks)'
