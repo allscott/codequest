@@ -346,7 +346,13 @@ def check():
         if t.error:
             return False, t.error
         if len(t.lines) != 1 or t.lines[0].lower() != want:
-            return False, f"Score {s} should print just {want.title()}. Yours: {', '.join(t.lines) or 'nothing'}"
+            got = ', '.join(t.lines) or 'nothing'
+            msg = f"I tested score = {s}. It should print just {want.title()}. Yours printed: {got}."
+            if want == "gold" and t.lines and t.lines[0].lower() == "silver":
+                msg += f" Python stops at the FIRST question that's Yes. {s} >= 50 is Yes, so it printed Silver and never asked about Gold. Ask the biggest question (100) first."
+            elif len(t.lines) > 1:
+                msg += " Only one medal should print. Use elif and else (not three separate ifs), so Python stops after the first Yes."
+            return False, msg
     return True, "Tested 6 scores. Every medal was right. 🥇🥈🥉"
 `,
   hints: [">= means 'or more'. Check Gold first.", "if score >= 100: ... elif score >= 50: ... else: ...", 'if score >= 100:\n    print("Gold")\nelif score >= 50:\n    print("Silver")\nelse:\n    print("Bronze")'],

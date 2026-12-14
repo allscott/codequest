@@ -523,6 +523,11 @@ def _guess_syntax(text, msg):
     t = text.strip()
     if any(q in t for q in "“”‘’"):
         return "Those are curly “fancy” quotes. Python needs plain straight quotes: \" or '."
+    m = re.match(r"^\[\s*((if|elif|else|while|for|def|print|move_\w+|say|paint)\b.*?)\]?\s*$", t)
+    if m:
+        inner = m.group(1).rstrip("] ")
+        return (f"Square brackets [ ] are only for lists, like [1, 2, 3]. Lines of code don't go inside them. "
+                f"Take the [ and ] away:  {inner}")
     if re.match(r"^else\s+if\b", t):
         fixed = re.sub(r"^else\s+if\b", "elif", t)
         return f"In Python, \"else if\" is spelled elif. Like this:  {fixed}"

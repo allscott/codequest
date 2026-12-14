@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.4.3";
+const VERSION = "1.5.0";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -522,7 +522,7 @@ function tbOpen(lvl) {
 function toolsFor(lvl) {
   const w = lvl.free ? 6 : lvl.world;
   const mode = lvl.mode, t = [];
-  const usesPaint = /paint\(/.test(lvl.learn + lvl.starter + (lvl.task || "")) || lvl.free;
+  const usesPaint = /paint\(/.test(lvl.learn + JSON.stringify((window.CQ_LESSONS || {})[lvl.id] || "") + lvl.starter + (lvl.task || "")) || lvl.free;
   if (mode === "console") t.push('print("")');
   if (mode === "grid" || mode === "auto") {
     t.push("move_right(1)", "move_left(1)", "move_up(1)", "move_down(1)", 'say("Hi!")');
@@ -594,6 +594,11 @@ function makeEditor(host, value, opts = {}) {
         cm.focus();
       },
       get: () => cm.getValue(), set: (v) => cm.setValue(v), focus: () => cm.focus(), refresh: () => cm.refresh(),
+      fit: () => {
+        // fill the space left on screen, leaving room for the toolbox and the feedback line
+        const top = cm.getWrapperElement().getBoundingClientRect().top + window.scrollY;
+        cm.setSize(null, Math.max(240, window.innerHeight - top - 130));
+      },
       mark: (n) => { if (n < 1 || n > cm.lineCount()) return; marked = n - 1; cm.addLineClass(marked, "background", "cm-error-line"); },
     };
   }
@@ -616,6 +621,30 @@ function freeLevel(p) {
     setup: "_level(hero=(1,6))",
     starter: p.freeCode || `# Free Build: try anything!\nfor i in range(6):\n    paint("purple")\n    move_right(1)\nsay("I made this!")\n`,
     hints: [] };
+}
+
+// Lessons: «code» and **bold** markup, everything else is escaped.
+function lmd(t) {
+  return esc(t).replace(/«(.+?)»/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+}
+// Code that wraps on a narrow panel: the wrapped part is pushed in further than its line.
+function hangCode(code) {
+  return code.split("\n").map((ln) => {
+    const n = ln.length - ln.trimStart().length;
+    return `<span style="display:block;padding-left:${n + 4}ch;text-indent:-4ch">${esc(ln.trimStart()) || "&nbsp;"}</span>`;
+  }).join("");
+}
+function lessonHtml(lvl, bridge = "") {
+  const L = (window.CQ_LESSONS || {})[lvl.id];
+  if (!L) return `<div class="learn">${lvl.learn}</div>${bridge}`;
+  const stepsTitle = lvl.type === "predict" ? "🔍 How to work it out" : lvl.boss ? "🗺️ Plan of attack" : "🔍 How Python reads it";
+  return `<div class="learn lesson">
+    <div class="l-idea">${L.idea.map((p) => `<p>${lmd(p)}</p>`).join("")}</div>${bridge}
+    ${L.extra ? `<div class="l-extra">${L.extra}</div>` : ""}
+    ${L.ex ? `<div class="l-box"><div class="l-lbl">👀 Example</div><pre class="hang">${hangCode(L.ex)}</pre></div>` : ""}
+    ${L.steps ? `<div class="l-box"><div class="l-lbl">${stepsTitle}</div><ol>${L.steps.map((x) => `<li>${lmd(x)}</li>`).join("")}</ol></div>` : ""}
+    ${L.watch ? `<div class="l-box l-warn"><div class="l-lbl">⚠️ Watch out</div><ul>${L.watch.map((x) => `<li>${lmd(x)}</li>`).join("")}</ul></div>` : ""}
+  </div>`;
 }
 
 function renderLevel() {
@@ -642,14 +671,15 @@ function renderLevel() {
   <div class="level">
     <aside class="side">
       <h3>MISSION</h3><div class="story">${lvl.story}</div>
-      <h3>LEARN</h3><div class="learn">${lvl.learn}</div>
-      ${lvl.bridge ? `<div class="bridge"><div class="bcol"><div class="blabel">🧩 You know this block from MakeCode:</div><div class="blocks">${blocksHtml(lvl.bridge.blocks)}</div></div><div class="barrow">⬇ same thing in Python ⬇</div><div class="bcol"><pre>${esc(lvl.bridge.py)}</pre></div></div>` : ""}
-      ${lvl.warmup ? `<div id="warmup-box" class="hidden"><h3 style="margin-top:18px">🧪 TRY IT FIRST</h3><div class="warmup">${lvl.warmup.text}<div class="note" style="margin-top:8px">No checker here. Just play! <a href="#" id="wu-skip">Skip ▶</a></div></div></div>` : ""}
-      <div id="task-box"><h3>YOUR TASK ${lvl.warmup ? `<a href="#" id="wu-again" class="note" style="font-family:var(--body);font-size:12px;margin-left:6px">🧪 warm-up</a>` : ""}</h3><div class="task">${lvl.task}${lvl.blocks ? `<div class="blocks">${blocksHtml(lvl.blocks)}</div>` : ""}
-        ${inject ? `<div class="inject">🎮 The game sets: ${inject}<br>(I'll test other values too!)</div>` : ""}</div></div>
-      <div id="hints"></div>
+      <h3>LEARN</h3>${lessonHtml(lvl, lvl.bridge ? `<div class="bridge"><div class="bcol"><div class="blabel">🧩 You know this block from MakeCode:</div><div class="blocks">${blocksHtml(lvl.bridge.blocks)}</div></div><div class="barrow">⬇ same thing in Python ⬇</div><div class="bcol"><pre>${esc(lvl.bridge.py)}</pre></div></div>` : "")}
     </aside>
     <section class="main">
+      <div class="taskbar">
+      ${lvl.warmup ? `<div id="warmup-box" class="hidden"><h3>🧪 TRY IT FIRST</h3><div class="warmup">${lvl.warmup.text}<div class="note" style="margin-top:8px">No checker here. Just play! <a href="#" id="wu-skip">Skip ▶</a></div></div></div>` : ""}
+      <div id="task-box"><h3>YOUR TASK ${lvl.warmup ? `<a href="#" id="wu-again" class="note" style="font-family:var(--body);font-size:12px;margin-left:6px">🧪 warm-up</a>` : ""}</h3><div class="task">${lvl.task}${lvl.blocks ? `<div class="blocks">${blocksHtml(lvl.blocks)}</div>` : ""}
+        ${inject ? `<div class="inject">🎮 The game sets: ${inject} (I'll test other values too!)</div>` : ""}</div></div>
+      <div id="hints"></div>
+      </div>
       <div class="workbench">
         <div class="editor-card">
           <div class="editor-tools">
@@ -697,6 +727,7 @@ class LevelCtl {
       readOnly: lvl.type === "predict", onRun: () => this.run(),
       onChange: () => { clearTimeout(saveT); saveT = setTimeout(() => this.saveCode(), 600); },
     });
+    if (this.ed.fit) { this.ed.fit(); this.fit = () => this.ed.fit(); addEventListener("resize", this.fit); }
     $("#lv-back").onclick = () => { this.saveCode(); go("map"); };
     $("#lv-ref").onclick = refModal;
     if ($("#lv-run")) $("#lv-run").onclick = () => this.run();
@@ -763,6 +794,7 @@ class LevelCtl {
     const w = this.phase === "warmup";
     if ($("#warmup-box")) $("#warmup-box").classList.toggle("hidden", !w);
     $("#task-box").classList.toggle("hidden", w);
+    if (this.fit) this.fit();
     if ($("#lv-hint")) $("#lv-hint").classList.toggle("hidden", w);
     if ($("#lv-reset")) $("#lv-reset").classList.toggle("hidden", w);
   }
@@ -782,9 +814,9 @@ class LevelCtl {
     $("#console").innerHTML = "";
     this.stopGame(); this.anim++;
     this.showInitial();
-    $(".side").scrollTop = 99999;
+
   }
-  destroy() { this.saveCode(); this.alive = false; this.gameOn = false; removeEventListener("keydown", this.kd); removeEventListener("keyup", this.kd); }
+  destroy() { this.saveCode(); this.alive = false; this.gameOn = false; removeEventListener("keydown", this.kd); removeEventListener("keyup", this.kd); if (this.fit) removeEventListener("resize", this.fit); }
   saveCode() {
     if (!this.alive || this.lvl.type === "predict" || this.phase === "warmup") return;
     if (this.lvl.free) this.p.freeCode = this.ed.get(); else this.st.code = this.ed.get();
@@ -827,7 +859,8 @@ class LevelCtl {
   showHints() {
     $("#hints").innerHTML = this.lvl.hints.slice(0, this.sessionHints).map((h, i) =>
       `<h3>HINT ${i + 1}</h3><div class="hint-box ${h.includes("\n") || /\(.*\)/.test(h) && i === 2 ? "code" : ""}">${esc(h)}</div>`).join("");
-    $(".side").scrollTop = 99999;
+    if (this.fit) this.fit();
+
   }
   hint() {
     if (this.sessionHints >= 3) return;

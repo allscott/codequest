@@ -81,6 +81,25 @@ def _cmp_tip(code, name, op, num):
         return f"Almost! {_SAY[op].capitalize()} {num} is written {want}, not {name} {o} {num}.{extra}"
     return None
 
+def _range_tip(code):
+    """Spot  score >= 50-99  (a range written as subtraction)."""
+    import ast
+    try:
+        tree = ast.parse(code)
+    except Exception:
+        return ""
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Compare):
+            for side in [n.left] + n.comparators:
+                if (isinstance(side, ast.BinOp) and isinstance(side.op, ast.Sub)
+                        and isinstance(side.left, ast.Constant) and isinstance(side.right, ast.Constant)
+                        and isinstance(side.left.value, int) and side.left.value < side.right.value):
+                    a, b = side.left.value, side.right.value
+                    return (f" TIP: {a}-{b} isn't a range in Python. It's subtraction: {a} minus {b} = {a - b}! "
+                            f"To check between two numbers, use and:  x >= {a} and x <= {b}. "
+                            f"With elif you often don't need it: elif only runs when the questions above were all No.")
+    return ""
+
 def _run_level(code, setup, check, mode, inject_json="null"):
     global _live
     inject = json.loads(inject_json)
@@ -110,7 +129,7 @@ def _run_level(code, setup, check, mode, inject_json="null"):
         except Exception as e:
             res["ok"], res["msg"] = False, stage.friendly(e)
         if res["ok"] is False:
-            res["msg"] += _global_tip(code)
+            res["msg"] += _global_tip(code) + _range_tip(code)
     if mode == "game" and res["hasUpdate"]:
         _live = stage.run(code, setup, inject)  # fresh copy to play
     return json.dumps(res)

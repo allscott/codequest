@@ -80,7 +80,7 @@ pre { background: #0b1026; border: 1px solid var(--line); border-radius: 8px; pa
 .map-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 
 /* level screen */
-.level { display: grid; grid-template-columns: minmax(270px, 340px) 1fr; gap: 16px; padding: 16px 20px; max-width: 1500px; margin: 0 auto; }
+.level { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 16px; padding: 16px 20px; max-width: 1500px; margin: 0 auto; }
 @media (max-width: 900px) { .level { grid-template-columns: 1fr; } .side { max-height: none; } }
 .side { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; align-self: start; max-height: calc(100vh - 110px); overflow-y: auto; }
 .side h3 { font-family: var(--pixel); font-size: 12px; color: var(--accent); margin: 18px 0 8px; }
@@ -228,3 +228,23 @@ pre { background: #0b1026; border: 1px solid var(--line); border-radius: 8px; pa
 .cmp-table { border-collapse: collapse; margin: 6px 0; font-size: 14px; }
 .cmp-table td { padding: 3px 8px 3px 0; vertical-align: top; }
 .cmp-table td:first-child { white-space: nowrap; }
+
+/* lessons: idea, example, step-by-step, watch out */
+.lesson .l-idea p { margin: 6px 0; }
+.lesson .l-box { margin-top: 12px; background: #0e1533; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.lesson .l-box pre { margin: 6px 0 2px; }
+.lesson .l-lbl { font-weight: 900; font-size: 13.5px; color: #9fd0ff; letter-spacing: .2px; }
+.lesson ol, .lesson ul { margin: 6px 0 2px; padding-left: 20px; }
+.lesson li { margin: 4px 0; }
+.lesson .l-warn { background: #2a1d0a; border-color: #8a6a1a; }
+.lesson .l-warn .l-lbl { color: #ffcf6b; }
+.lesson .l-extra { margin-top: 8px; }
+
+/* the task sits right above the code, so it's always in view */
+.taskbar h3 { font-family: var(--pixel); font-size: 12px; color: var(--accent); margin: 0 0 6px; }
+.taskbar #hints:empty { display: none; }
+.taskbar #hints h3 { margin-top: 10px; }
+.taskbar .task .blocks { margin-top: 8px; }
+.lesson pre { font-size: 13px; }
+.lesson pre.hang { white-space: pre-wrap; padding: 8px 8px; }
+.lesson .l-box { padding: 8px 10px; }
