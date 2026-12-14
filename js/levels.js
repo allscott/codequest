@@ -186,7 +186,7 @@ def check():
     if ns.get("score") != 95:
         return False, "score should come out to 95. Coins are worth 10 each, then add the bonus."
     if not uses("coins", "bonus") or "95" in code:
-        return False, "Right answer! But use the variables coins and bonus instead of typing 95."
+        return False, "Right answer! Now make Python do the math: on the score line, use the words coins and bonus instead of 95, like the apples example (each coin is worth 10, and * means times)."
     if "score" in [l.lower() for l in lines]:
         return False, 'You printed the WORD score. Quotes mean "show these exact letters." Take the quotes away: print(score)'
     if "95" not in lines:
