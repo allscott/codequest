@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.4.1";
+const VERSION = "1.4.2";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -417,6 +417,18 @@ function suggestModal() {
 function refModal() {
   const row = (a, b) => `<tr><td><code>${a}</code></td><td>${b}</td></tr>`;
   modal(`<h2>📖 Command Book</h2><div class="ref">
+  <h4>= or == ?</h4><table>
+  ${row("coins = 5", "ONE equals sign STORES a value. Read it as \"coins becomes 5\". Like MakeCode's <b>set coins to 5</b>.")}
+  ${row("if coins == 5:", "TWO equals signs ASK a question: \"is coins equal to 5?\" The answer is True or False. Like MakeCode's <b>0 = 0</b> compare block.")}
+  </table>
+  <h4>Comparing numbers</h4><table>
+  ${row("speed > 100", "more than 100 (101, 150, 999...)")}
+  ${row("speed < 100", "less than 100")}
+  ${row("speed >= 100", "100 or more")}
+  ${row("speed <= 100", "100 or less")}
+  ${row("speed == 100", "EXACTLY 100, only that one number")}
+  ${row("speed != 100", "anything except 100")}
+  </table>
   <h4>Pixel's commands (grid levels)</h4><table>
   ${row("move_right(3)", "Walk right 3 squares. Also move_left, move_up, move_down.")}
   ${row('say("Hi!")', "Speech bubble")}
@@ -536,13 +548,24 @@ function makeEditor(host, value, opts = {}) {
     const cm = CodeMirror(host, {
       value, mode: "python", lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false,
       matchBrackets: true, autoCloseBrackets: true, readOnly: !!opts.readOnly, viewportMargin: Infinity,
+      lineWrapping: true,
       extraKeys: {
         Tab: (c) => c.somethingSelected() ? c.indentSelection("add") : c.replaceSelection("    ", "end"),
         "Shift-Tab": (c) => c.indentSelection("subtract"),
         "Ctrl-Enter": () => opts.onRun && opts.onRun(), "Cmd-Enter": () => opts.onRun && opts.onRun(),
       },
     });
+    // Long lines wrap instead of scrolling sideways. The wrapped part is pushed in further than
+    // the line's own indent, so it never looks like it belongs to a different block.
+    const cw = () => cm.defaultCharWidth();
+    cm.on("renderLine", (c, line, elt) => {
+      const lead = (line.text.match(/^\s*/) || [""])[0].length;
+      const hang = 4;
+      elt.style.textIndent = `-${(lead + hang) * cw()}px`;
+      elt.style.paddingLeft = `${(lead + hang) * cw() + 4}px`;
+    });
     let marked = null;
+    cm.refresh();
     cm.on("change", () => { if (marked !== null) { cm.removeLineClass(marked, "background", "cm-error-line"); marked = null; } opts.onChange && opts.onChange(); });
     let touched = false;
     cm.on("focus", () => { touched = true; });

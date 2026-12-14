@@ -557,7 +557,12 @@ def _guess_syntax(text, msg):
     if "expected ':'" in msg:
         return "This line needs a colon (:) at the end."
     if "Maybe you meant '=='" in msg or "cannot assign" in msg or ("=" in t and re.match(r"^(if|elif|while)\b", t)):
-        return "To compare two things use == (two equal signs). One = means 'store in a variable'."
+        fix = ""
+        m = re.match(r"^(if|elif|while)\s+([^=:]+?)(?<![=!<>])=(?!=)([^:]+)", t)
+        if m:
+            fix = f" Try: {m.group(1)} {m.group(2).strip()} == {m.group(3).strip()}:"
+        return ("One = STORES a value (coins = 5). To ASK \"is it equal?\" use two: ==. "
+                "An if always asks a question, so it needs ==." + fix)
     if "Perhaps you forgot a comma" in msg:
         return "Looks like a comma is missing between things."
     if "unmatched" in msg:

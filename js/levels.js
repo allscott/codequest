@@ -251,7 +251,8 @@ def check():
   id: "if", world: 2, title: "If This, Then That", type: "translate", mode: "console",
   story: "The game has a variable called health. When it gets low, warn the player!",
   learn: `<p><code>if</code> runs code <b>only when something is true</b>. The colon <code>:</code> and the indent (4 spaces) show what's inside, like blocks nested inside an if block.</p>
-<p>Compare with <code>&lt;</code> less than, <code>&gt;</code> greater than, <code>==</code> equal.</p>`,
+<p>Compare with <code>&lt;</code> less than, <code>&gt;</code> greater than, <code>==</code> equal.</p>
+<p><b>⚠️ = or ==?</b> One <code>=</code> <b>stores</b> a value: <code>health = 10</code> means "health becomes 10". Two <code>==</code> <b>ask a question</b>: <code>health == 10</code> means "is health equal to 10?" Inside an <code>if</code>, you're always asking, so never use a single <code>=</code> there.</p>`,
   bridge: { blocks: [{ c: "logic", t: "if health < 30 then", kids: [{ c: "say", t: 'splash "Low health!"' }] }], py: 'if health < 30:\n    print("Low health!")' },
   warmup: { text: "Run it. Then change <code>health = 10</code> to <code>health = 80</code> and run again. Why did nothing print?", code: 'health = 10\nif health < 30:\n    print("Low health!")\n' },
   task: `Now write the if yourself. The game already sets <code>health</code> for you, so don't make it.`,
@@ -280,10 +281,11 @@ def check():
 {
   id: "speed", world: 2, title: "Speed Trap", type: "code", mode: "console",
   story: "Your kart game needs a speed warning. The game sets speed.",
-  learn: `<p>Same pattern as before: <code>if</code>, the check, a colon, then an indented line.</p><p>Comparing numbers, just like the MakeCode compare blocks:</p><pre>speed > 100    more than 100
-speed < 100    less than 100
-speed >= 100   100 or more
-speed == 100   EXACTLY 100 (only that one number)</pre>`,
+  learn: `<p>Same pattern as before: <code>if</code>, the check, a colon, then an indented line.</p><p>Comparing numbers, just like the MakeCode compare blocks:</p><table class="cmp-table">
+<tr><td><code>speed &gt; 100</code></td><td>more than 100</td></tr>
+<tr><td><code>speed &lt; 100</code></td><td>less than 100</td></tr>
+<tr><td><code>speed &gt;= 100</code></td><td>100 or more</td></tr>
+<tr><td><code>speed == 100</code></td><td>EXACTLY 100, only that one number</td></tr></table>`,
   task: `If <code>speed</code> is more than 100, print <code>Too fast!</code><br>Your code has to work for <b>any</b> speed, not just one number.`,
   starter: `# speed is set by the game\n`,
   inject: { speed: 120 },
