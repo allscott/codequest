@@ -166,6 +166,8 @@ def check():
         return False, f"coins should end at 30, but it's {ns.get('coins')}."
     if "30" in code or code.count("+") < 3:
         return False, "Use coins = coins + 10 three times, instead of typing 30."
+    if "coins" in [l.lower() for l in lines]:
+        return False, 'You printed the WORD coins. Quotes mean "show these exact letters." Take the quotes away to show what is inside the variable: print(coins)'
     if not lines or lines[-1] != "30":
         return False, "Print coins at the end."
     return True, "30 coins! That's exactly like 'change coins by 10'."
@@ -185,6 +187,10 @@ def check():
         return False, "score should come out to 95. Coins are worth 10 each, then add the bonus."
     if not uses("coins", "bonus") or "95" in code:
         return False, "Right answer! But use the variables coins and bonus instead of typing 95."
+    if "score" in [l.lower() for l in lines]:
+        return False, 'You printed the WORD score. Quotes mean "show these exact letters." Take the quotes away: print(score)'
+    if "95" not in lines:
+        return False, "Print the score at the end: print(score)"
     return True, "95 points! Using variables means the math still works if the coins change."
 `,
   hints: ["Each coin is worth 10, so multiply coins by 10.", "Then add the bonus.", "score = coins * 10 + bonus"],
@@ -559,6 +565,8 @@ def check():
         return False, "Use a while loop."
     if ns.get("jumps") != 7:
         return False, f"jumps should end at 7, but it's {ns.get('jumps')}. Each time around: fuel goes down 15, jumps goes up 1."
+    if "jumps" in [l.lower() for l in lines]:
+        return False, 'You printed the WORD jumps. Quotes mean "show these exact letters." Take the quotes away to show what is inside the variable: print(jumps)'
     if not lines or lines[-1] != "7":
         return False, "Print jumps after the loop (no spaces in front)."
     return True, "7 jumps! The loop figured it out for you."
@@ -579,6 +587,8 @@ def check():
         return False, "weeks only went up once. Is weeks = weeks + 1 indented inside the loop?"
     if ns.get("weeks") != 8 or ns.get("savings") != 56:
         return False, f"weeks should end at 8 (savings 56). Yours: weeks={ns.get('weeks')}, savings={ns.get('savings')}"
+    if "weeks" in [l.lower() for l in lines]:
+        return False, 'You printed the WORD weeks. Quotes mean "show these exact letters." Take the quotes away to show what is inside the variable: print(weeks)'
     if not lines or lines[-1] != "8":
         return False, "Print weeks after the loop."
     return True, "8 weeks! You'd have 56 coins. 🐷"
