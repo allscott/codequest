@@ -40,7 +40,7 @@ def _reset():
     S.clear()
     S.update(hero=[1, 6], color=COLORS["orange"], said="", bg="#1b2440",
              paint={}, coins=set(), walls=set(), goal=None, collected=0,
-             frames=[], bumps=0, steps=0, said_all=[])
+             frames=[], bumps=0, steps=0, said_all=[], ghost=[])
     _snap()
 
 
@@ -53,12 +53,13 @@ def _snap(bump=False):
         "k": [list(k) for k in sorted(S["coins"])],
         "w": [list(k) for k in sorted(S["walls"])],
         "g": list(S["goal"]) if S["goal"] else None,
-        "b": bump, "n": S["collected"],
+        "b": bump, "n": S["collected"], "gh": S["ghost"],
     })
 
 
-def _level(hero=(1, 6), goal=None, coins=(), walls=(), color="orange"):
-    """Used by level setup code (not by kids)."""
+def _level(hero=(1, 6), goal=None, coins=(), walls=(), color="orange", ghost=()):
+    """Used by level setup code (not by kids). ghost = faint target tiles [(x, y, color)]."""
+    S["ghost"] = [[g[0], g[1], _color(g[2])] for g in ghost]
     S["hero"] = list(hero)
     S["goal"] = tuple(goal) if goal else None
     S["coins"] = set(tuple(c) for c in coins)
@@ -251,7 +252,63 @@ def _new_ns():
     return ns
 
 
-def friendly(e, src=""):
+def _guess_syntax(text, msg):
+    """Look at a broken line and guess what a beginner meant."""
+    import re
+    t = text.strip()
+    if any(q in t for q in "“”‘’"):
+        return "Those are curly “fancy” quotes. Python needs plain straight quotes: \" or '."
+    if re.match(r"^else\s+if\b", t):
+        return "In Python, \"else if\" is spelled elif. Like this:  elif score >= 50:"
+    if "&&" in t or "||" in t:
+        return "Python uses the words and / or instead of && and ||."
+    if "=<" in t or "=>" in t:
+        return "Write less-than-or-equal as <= and greater-than-or-equal as >= (the = goes second)."
+    if re.match(r"^repeat\b", t):
+        return "Python doesn't have repeat. Use a for loop:  for i in range(5):"
+    if re.search(r"\brange\s+\d", t):
+        return "range needs parentheses around the number, like range(5)"
+    m = re.match(r"^def\s+(\w+)\s*:?$", t)
+    if m:
+        return f"Functions need ( ) after their name, then a colon:  def {m.group(1)}():"
+    if re.match(r"^def\s+\w+\(.*\)$", t):
+        return "The def line needs a colon (:) at the end."
+    if re.search(r"[A-Za-z_]\w*\s*=\s*$", t):
+        return "This line isn't finished. Put a value after the =, like lives = 3 or name = \"Kai\"."
+    m = re.match(r"^([a-z_]+)\s+([a-z_]+)\s*\(", t)
+    if m and m.group(1) + "_" + m.group(2) in GRID_API + GAME_API:
+        return f"Names can't have spaces. Use an underscore: {m.group(1)}_{m.group(2)}(...)"
+    m = re.match(r"^([A-Za-z_]\w*)\s+([\"'\d\w].*)$", t)
+    if m and (m.group(1) in ("print",) or m.group(1) in GRID_API + GAME_API) and not t.endswith(":"):
+        return f"Functions need parentheses around what you give them: {m.group(1)}({m.group(2)})"
+    if re.search(r"\w\s+x\s+\w", t) and "=" in t:
+        return "To multiply in Python, use * (star), not x."
+    m = re.match(r"^print\((.*)\)$", t)
+    if m and not re.search(r"[\"']", m.group(1)) and re.search(r"[A-Za-z]+[,!?]? [A-Za-z]", m.group(1)):
+        return "Words you want to show need quotes around them, like print(\"Hello, World!\")"
+    if "was never closed" in msg or "unterminated string" in msg or "EOL" in msg or "unterminated" in msg:
+        return "Something was opened but never closed. Check that every \" has a partner and every ( has a )."
+    if "expected ':'" in msg:
+        return "This line needs a colon (:) at the end."
+    if "Maybe you meant '=='" in msg or "cannot assign" in msg or ("=" in t and re.match(r"^(if|elif|while)\b", t)):
+        return "To compare two things use == (two equal signs). One = means 'store in a variable'."
+    if "Perhaps you forgot a comma" in msg:
+        return "Looks like a comma is missing between things."
+    if "unmatched" in msg:
+        return "There's an extra closing bracket ) or ] on this line."
+    return "Python can't understand this line. Check spelling, quotes, brackets and colons."
+
+
+def _close(bad, ns):
+    import difflib
+    pool = list(GRID_API + GAME_API) + ["print", "range", "len", "str", "int", "True", "False", "None", "random", "global", "return"]
+    if ns:
+        pool += [k for k in ns if not k.startswith("_")]
+    m = difflib.get_close_matches(bad, pool, n=1, cutoff=0.7) or difflib.get_close_matches(bad.lower(), pool, n=1, cutoff=0.7)
+    return m[0] if m else None
+
+
+def friendly(e, src="", ns=None):
     """Turn a Python error into kid-friendly words."""
     line = None
     if isinstance(e, SyntaxError):
@@ -265,48 +322,61 @@ def friendly(e, src=""):
     msg = str(e)
     if isinstance(e, StopRun):
         return where + msg
+    if isinstance(e, SyntaxError) and not isinstance(e, IndentationError):
+        text = (e.text or "")
+        if not text and src and line:
+            lines_ = src.splitlines()
+            text = lines_[line - 1] if 0 < line <= len(lines_) else ""
+        if text.strip().startswith(("else", "elif")) and text[:1] == " " and "invalid syntax" in msg:
+            return where + "else and elif must line up exactly with their if (same number of spaces in front)." + f"\n    {text.strip()}"
+        return f"{where}{_guess_syntax(text, msg)}" + (f"\n    {text.strip()}" if text.strip() else "")
     if isinstance(e, IndentationError):
         if "expected an indented block" in msg:
-            return where + "Python expected some indented lines here. After a line ending in a colon (:), indent the next lines by 4 spaces."
+            return where + "Python expected some indented lines here. After a line ending in a colon (:), indent the next lines by 4 spaces (press Tab)."
         if "unexpected indent" in msg:
             return where + "This line is indented but it shouldn't be. Line it up with the lines around it."
-        return where + "The indenting (spaces at the start of lines) doesn't line up. " + msg
-    if isinstance(e, SyntaxError):
-        text = (e.text or "").strip()
-        hint = ""
-        if "never closed" in msg or "unterminated string" in msg or "EOL" in msg:
-            hint = "Something was opened but never closed. Check your quotes \" \" and brackets ( )."
-        elif "expected ':'" in msg:
-            hint = "This line needs a colon (:) at the end."
-        elif "'=' " in msg or "Maybe you meant '==' " in msg or "cannot assign" in msg:
-            hint = "To compare two things use == (two equal signs). One = means 'store in a variable'."
-        elif "Perhaps you forgot a comma" in msg:
-            hint = "Looks like a comma is missing between things."
-        else:
-            hint = "Python can't understand this line. Check spelling, quotes, brackets and colons."
-        return f"{where}{hint}" + (f"\n    {text}" if text else "")
+        return where + "The indenting (spaces at the start of lines) doesn't line up. Make sure lines in the same block start at the same spot."
+    if isinstance(e, UnboundLocalError):
+        bad = msg.split("'")[1] if "'" in msg else "x"
+        return f"{where}Your function changes {bad}, but {bad} was made outside the function. Add  global {bad}  as the first line inside the function."
     if isinstance(e, NameError):
         bad = msg.split("'")[1] if "'" in msg else "?"
-        extra = ""
-        if bad and bad[0].isupper() and bad.lower() in ("print", "if", "for", "while", "def", "true", "false"):
-            extra = f" Python cares about capitals. Try {bad.lower() if bad.lower() not in ('true','false') else bad.capitalize()}."
-        elif bad in ("true", "false"):
-            extra = f" In Python it's spelled {bad.capitalize()} with a capital letter."
-        return f"{where}Python doesn't know the word '{bad}'. Check the spelling, or make it before you use it.{extra}"
+        if bad.lower() in ("true", "false", "none"):
+            return f"{where}In Python it's spelled {bad.capitalize()} with a capital letter."
+        if bad.lower() in COLORS:
+            return f"{where}Colors need quotes around them, like \"{bad.lower()}\"."
+        if bad in ("right", "left", "up", "down", "space"):
+            return f"{where}Directions need quotes around them, like \"{bad}\"."
+        guess = _close(bad, ns)
+        if guess and guess != bad:
+            return f"{where}Python doesn't know the word '{bad}'. Did you mean {guess}? (Python cares about spelling and capitals.)"
+        if bad[:1].isupper():
+            return f"{where}Python doesn't know the word '{bad}'. If you meant it as words (like a name), put it in quotes: \"{bad}\""
+        return f"{where}Python doesn't know the word '{bad}'. Check the spelling, put it in quotes if it's words, or make the variable before you use it."
     if isinstance(e, ZeroDivisionError):
         return where + "You can't divide by zero!"
     if isinstance(e, IndexError):
-        return where + "That list doesn't have an item at that spot. Remember the first item is number 0."
+        return where + "That list doesn't have an item at that spot. The first item is number 0, and the last is len(list) - 1."
     if isinstance(e, KeyError):
-        return where + f"That dictionary doesn't have the key {msg}."
+        return where + f"That dictionary doesn't have the key {msg}. Check the spelling, and keys need quotes."
+    if isinstance(e, AttributeError):
+        if "dict" in msg:
+            return where + "To get something out of a dictionary use square brackets and quotes, like player[\"level\"], not player.level."
+        return where + "That thing doesn't have that ability: " + msg
     if isinstance(e, TypeError):
-        if "can only concatenate str" in msg or "unsupported operand" in msg:
-            return where + "You're mixing words and numbers. Use str(number) to turn a number into words, or use commas in print()."
+        if "can only concatenate str" in msg or "unsupported operand" in msg and "str" in msg:
+            return where + "You're gluing words and a number together with +. Turn the number into words with str(), like \"Score: \" + str(score). Or use commas in print()."
+        if "not callable" in msg:
+            return where + "Something here isn't a function, but it has ( ) after it. " + msg
         if "positional argument" in msg:
-            return where + "The function got the wrong number of inputs. " + msg
+            return where + "A function got the wrong number of inputs. " + msg
+        if "'str' object cannot be interpreted as an integer" in msg:
+            return where + "That needs a number, not words in quotes."
         return where + "Type mix-up: " + msg
     if isinstance(e, RecursionError):
-        return where + "A function kept calling itself forever."
+        return where + "A function kept calling itself forever. Is a function call indented inside its own def? Move it out (no spaces in front)."
+    if isinstance(e, ValueError):
+        return where + "That value doesn't work here: " + msg
     return f"{where}{name}: {msg}"
 
 
@@ -346,7 +416,7 @@ def run(code, setup="", inject=None):
     except BaseException as e:  # noqa
         if isinstance(e, KeyboardInterrupt):
             raise
-        r.error = friendly(e, code)
+        r.error = friendly(e, code, ns)
     finally:
         sys.stdout = old
     r.out = out.getvalue()
@@ -368,7 +438,7 @@ def call(r, fname, *args):
         val = fn(*args)
         return val, out.getvalue(), None
     except BaseException as e:  # noqa
-        return None, out.getvalue(), friendly(e)
+        return None, out.getvalue(), friendly(e, "", r.ns)
     finally:
         sys.stdout = old
 

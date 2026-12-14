@@ -426,7 +426,8 @@ else:
     ]},
     { c: "say", t: "print \"Landed\"" },
   ],
-  starter: ``,
+  starter: `# Write your code here
+`,
   check: `
 def check():
     if not uses("for"):
@@ -448,8 +449,8 @@ def check():
 <pre>for i in range(3):
     paint("blue")
     move_down(1)</pre>`,
-  task: `Use a loop to paint 8 red squares in a row going right.`,
-  setup: `_level(hero=(4,6))`,
+  task: `Use a loop to paint the 8 outlined squares red, going right.`,
+  setup: `_level(hero=(4,6), ghost=[(4+i, 6, "red") for i in range(8)])`,
   starter: `for i in range(8):
 
 `,
@@ -459,7 +460,8 @@ def check():
     if not uses("for"):
         return False, "Use a loop!"
     if len(reds) != 8 or len(set(y for x, y in reds)) != 1:
-        return False, f"You painted {len(reds)} red squares. Need 8 in one row."
+        extra = " Did Pixel move after each paint?" if len(reds) == 1 else ""
+        return False, f"You painted {len(reds)} red square{'s' if len(reds) != 1 else ''}. Need 8 in one row.{extra}"
     return True, "Beautiful line! Each time the loop ran, it painted AND moved."
 `,
   hints: [
@@ -500,7 +502,8 @@ def check():
   learn: `<p>When you see a <b>pattern</b> that repeats, that's a loop waiting to happen.</p><p>Look at the stairs: what moves make one step?</p>`,
   task: `Collect all 6 coins using a loop. (Hint: your loop can be 2 lines inside!)`,
   setup: `_level(hero=(2,9), coins=[(3,8),(4,7),(5,6),(6,5),(7,4),(8,3)], goal=(8,3))`,
-  starter: ``,
+  starter: `# Write your code here
+`,
   check: `
 def check():
     if state["collected"] < 6:
@@ -555,7 +558,8 @@ def check():
     move_down(1)</pre>`,
   task: `Walk right until the wall. The flag is always right in front of the wall.`,
   setup: `_level(hero=(1,6), goal=(9,6), walls=[(10,6)])`,
-  starter: ``,
+  starter: `# Write your code here
+`,
   check: `
 def check():
     for wx in (10, 5, 14):
@@ -586,8 +590,9 @@ def check():
     move_down(1)     # next row</pre>
 <p>That paints 2 rows × 3 columns = 6 squares.</p>`,
   task: `Paint a solid 4×4 square of blue using nested loops.`,
-  setup: `_level(hero=(5,3))`,
-  starter: ``,
+  setup: `_level(hero=(5,3), ghost=[(5+c, 3+r, "blue") for r in range(4) for c in range(4)])`,
+  starter: `# Write your code here
+`,
   check: `
 def check():
     blues = sorted(k for k, v in state["paint"].items() if v == COLORS["blue"])
@@ -630,6 +635,8 @@ def check():
     if "go team" not in o.lower():
         return False, "cheer() should print Go team!"
     if [l.lower() for l in lines] != ["go team!"] * 3:
+        if not lines and "cheer\\n" in code + "\\n":
+            return False, "To call a function you need the ( ) too: cheer() not just cheer"
         return False, f"Call cheer() 3 times (not indented, under the function). It printed {len(lines)} lines."
     return True, "You made your own Python command! 📣"
 `,
@@ -659,6 +666,8 @@ def check():
     v, o, e = call(r, "greet", "Zed")
     if e:
         return False, e
+    if "welcome, name" in o.lower():
+        return False, "It printed the word 'name' instead of the player's name! Variables go OUTSIDE the quotes: \\"Welcome, \\" + name + \\"!\\""
     if "welcome" not in o.lower() or "zed" not in o.lower():
         return False, "When I ran greet(\\"Zed\\") it should print Welcome, Zed!"
     if "Welcome, Zed!" not in o:
@@ -714,7 +723,7 @@ def check():
   story: "Make a function that builds a 2×2 block. Then use it to build three blocks in a row!",
   learn: `<p>Functions are great for drawing things you repeat. Here's a start. The function paints a 2×2 block, then walks to where the next block should go.</p>`,
   task: `Finish <code>block(color)</code> so it paints a 2×2 square, then ends up 3 squares to the right of where it started (same row). Then build red, green, and blue blocks.`,
-  setup: `_level(hero=(3,5))`,
+  setup: `_level(hero=(3,5), ghost=[(3+3*i+dx, 5+dy, c) for i, c in enumerate(["red", "green", "blue"]) for dx in (0, 1) for dy in (0, 1)])`,
   starter: `def block(color):
     paint(color)
     move_right(1)
@@ -791,7 +800,8 @@ def check():
       { c: "func", t: "return hp" },
     ]},
   ],
-  starter: ``,
+  starter: `# Write your code here
+`,
   check: `
 def check():
     if not callable(ns.get("take_hit")):
@@ -827,7 +837,7 @@ def check():
     if inv != ["sword", "shield", "potion"]:
         return False, "inventory should be [\\"sword\\", \\"shield\\", \\"potion\\"] in that order."
     if len(lines) < 2 or lines[0] != "sword" or lines[1] != "3":
-        return False, "Print inventory[0], then len(inventory)."
+        return False, "Print inventory[0] (the first item is number 0!), then len(inventory)."
     return True, "Backpack packed! 🎒 Remember: the first item is number 0."
 `,
   hints: [
@@ -869,7 +879,7 @@ def check():
   story: "Paint a rainbow path! The colors are already in a list.",
   learn: `<p>Looping over a list gives you each item, one at a time, in order. You can use it anywhere, like inside <code>paint()</code>.</p>`,
   task: `Loop through <code>colors</code>. For each one, paint it and move right.`,
-  setup: `_level(hero=(5,6))`,
+  setup: `_level(hero=(5,6), ghost=[(5+i, 6, c) for i, c in enumerate(["red", "orange", "yellow", "green", "blue", "purple"])])`,
   starter: `colors = ["red", "orange", "yellow", "green", "blue", "purple"]
 `,
   check: `
@@ -1115,6 +1125,7 @@ def check():
   id: "6-4", world: 6, title: "Coin Catcher", type: "code", mode: "game",
   story: "Coins fall from the sky. Catch them to score!",
   learn: `<p><code>touching(x1, y1, x2, y2)</code> is True when two things are close together. This is called <b>collision detection</b>.</p>
+<p>To show a number on screen with words, turn it into words first with <code>str()</code>: <code>"Score: " + str(score)</code></p>
 <p><code>random.randint(0, 300)</code> picks a random number, so the coin drops somewhere new each time. You need <code>import random</code> at the top.</p>`,
   task: `When Pixel touches the coin: add 1 to <code>score</code> and send the coin back to the top (<code>coin_y = 0</code>) at a random x. Show the score on screen.`,
   starter: `import random

@@ -88,6 +88,10 @@
     ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 1;
     for (let x = 0; x <= W; x += TILE) { ctx.beginPath(); ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, H); ctx.stroke(); }
     for (let y = 0; y <= H; y += TILE) { ctx.beginPath(); ctx.moveTo(0, y + .5); ctx.lineTo(W, y + .5); ctx.stroke(); }
+    for (const [x, y, c] of (f.gh || [])) {
+      ctx.globalAlpha = 0.18; ctx.fillStyle = c; ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 1, TILE - 1); ctx.globalAlpha = 1;
+      ctx.setLineDash([3, 2]); ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.strokeRect(x * TILE + 2.5, y * TILE + 2.5, TILE - 4, TILE - 4); ctx.setLineDash([]);
+    }
     for (const [x, y, c] of f.p) { ctx.fillStyle = c; ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 1, TILE - 1); }
     for (const [x, y] of f.w) drawWall(ctx, x * TILE, y * TILE);
     if (f.g) drawFlag(ctx, f.g[0] * TILE, f.g[1] * TILE, t);

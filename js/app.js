@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -170,6 +170,32 @@ async function sha(s) {
   catch (e) { return "plain:" + s; }
 }
 
+// ------------------------------------------------------------------ sound effects
+const Sound = {
+  ctx: null,
+  muted: (() => { try { return localStorage.getItem("cq.muted") === "1"; } catch (e) { return false; } })(),
+  toggle() { this.muted = !this.muted; try { localStorage.setItem("cq.muted", this.muted ? "1" : "0"); } catch (e) {} return this.muted; },
+  tone(freq, dur, type = "square", vol = 0.05, delay = 0) {
+    if (this.muted) return;
+    try {
+      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + dur);
+    } catch (e) {}
+  },
+  step() { this.tone(220, 0.05, "triangle", 0.03); },
+  coin() { this.tone(988, 0.08, "square", 0.04); this.tone(1319, 0.18, "square", 0.04, 0.07); },
+  bonk() { this.tone(110, 0.15, "sawtooth", 0.05); },
+  paint() { this.tone(660, 0.05, "sine", 0.04); },
+  error() { this.tone(300, 0.12, "square", 0.04); this.tone(200, 0.2, "square", 0.04, 0.1); },
+  win() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, "square", 0.045, i * 0.1)); },
+  click() { this.tone(880, 0.03, "triangle", 0.03); },
+};
+const muteBtn = () => `<button class="btn small" id="mute" title="Sound on/off">${Sound.muted ? "🔇" : "🔊"}</button>`;
+function bindMute() { const b = $("#mute"); if (b) b.onclick = () => { b.textContent = Sound.toggle() ? "🔇" : "🔊"; }; }
+
 // ------------------------------------------------------------------ activity timer
 let lastInput = Date.now();
 ["keydown", "mousedown", "mousemove", "touchstart"].forEach((ev) => addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
@@ -258,6 +284,7 @@ function renderMap() {
   const rewards = pendingRewards(p).slice(0, 2);
   app.innerHTML = `
   <div class="topbar"><span class="logo">CODE QUEST</span><span class="spacer"></span>
+    ${muteBtn()}
     <button class="btn small" id="m-ref">📖 Commands</button>
     <button class="btn small" id="m-switch">👥 Switch player</button></div>
   <div class="map-wrap">
@@ -302,7 +329,10 @@ function renderMap() {
       b.title = l.title;
       b.innerHTML = `<span class="num">${l.id}</span><span class="ntype">${b.disabled ? "🔒" : isBoss ? "👑" : TYPE_ICON[l.type]}</span><span class="nstars" style="color:var(--accent)">${st.done ? starsStr(st.stars) : ""}</span>`;
       b.onclick = () => go("level", { levelId: l.id });
-      nodes.appendChild(b);
+      const wrap = document.createElement("div"); wrap.className = "node-wrap";
+      wrap.appendChild(b);
+      wrap.insertAdjacentHTML("beforeend", `<div class="nlabel">${b.disabled ? "" : esc(l.title.replace(/^👑 BOSS: /, "BOSS"))}</div>`);
+      nodes.appendChild(wrap);
     });
     worlds.appendChild(sec);
   });
@@ -317,6 +347,25 @@ function renderMap() {
     $("#cp-ok", m).onclick = () => { closeModal(); renderMap(); };
   };
   if (cur) $("#m-continue").onclick = () => go("level", { levelId: cur.id });
+  bindMute();
+  if (!p.seenIntro) introModal(p);
+}
+function introModal(p) {
+  const slides = [
+    { t: `Hi ${esc(p.name)}! I'm Pixel.`, b: `You already know how to code with blocks. Now you'll learn to <b>type real Python</b>, the same language real programmers use. By the end, you'll build a whole game from scratch!` },
+    { t: "How every level works", b: `<div style="text-align:left;line-height:1.9">1️⃣ Read the <b>MISSION</b> and <b>LEARN</b> box on the left.<br>2️⃣ Type your code in the editor. (The 🧰 <b>Toolbox</b> under it adds commands with one click.)<br>3️⃣ Press <b>▶ RUN</b>, or Ctrl + Enter.<br>4️⃣ Pass the check, earn ⭐ stars and XP!</div>` },
+    { t: "Errors are normal!", b: `Every coder gets errors, all day long. When you see a <span style="color:#ff9aa6;font-weight:900">red message</span>, read it. It tells you the line and what to fix.<br><br>Stuck? Use a 💡 <b>hint</b>. Solve a level with no hints for ⭐⭐⭐.` },
+  ];
+  let i = 0;
+  const show = () => {
+    const m = modal(`<div id="intro-hero" style="margin-bottom:8px"></div><h2>${slides[i].t}</h2><div style="font-size:17px;line-height:1.55">${slides[i].b}</div>
+      <div class="note" style="margin-top:14px">${i + 1} / ${slides.length}</div>
+      <div class="modal-actions">${i > 0 ? `<button class="btn" id="in-back">◀ Back</button>` : ""}<button class="btn primary" id="in-next">${i < slides.length - 1 ? "Next ▶" : "Let's code! 🚀"}</button></div>`, { dismiss: false });
+    const c = heroCanvas(colorHex(p.color)); c.style.cssText = "width:96px;height:96px;image-rendering:pixelated"; $("#intro-hero", m).appendChild(c);
+    if ($("#in-back", m)) $("#in-back", m).onclick = () => { i--; show(); };
+    $("#in-next", m).onclick = () => { Sound.click(); if (i < slides.length - 1) { i++; show(); } else { p.seenIntro = true; save(); closeModal(); } };
+  };
+  show();
 }
 function badgesModal() {
   const p = P();
@@ -410,6 +459,25 @@ function awardBadges(p) {
 }
 
 // ================================================================== LEVEL SCREEN
+function toolsFor(lvl) {
+  const w = lvl.free ? 6 : lvl.world;
+  const mode = lvl.mode, t = [];
+  const usesPaint = /paint\(/.test(lvl.learn + lvl.starter + (lvl.task || "")) || lvl.free;
+  if (mode === "console") t.push('print("")');
+  if (mode === "grid" || mode === "auto") {
+    t.push("move_right(1)", "move_left(1)", "move_up(1)", "move_down(1)", 'say("Hi!")');
+    if (usesPaint) t.push('paint("red")');
+    if (w >= 2) t.push('path_clear("right")');
+  }
+  if (w >= 2) t.push("if :", "else:");
+  if (w >= 2 && lvl.id !== "2-1" && lvl.id !== "2-2") t.push("elif :");
+  if (w >= 3) t.push("for i in range(3):", "while :");
+  if (w >= 4) t.push("def name():", "return ");
+  if (w >= 5) t.push("[]", ".append()", "len()");
+  if (mode === "game" || mode === "auto") t.push("def update():", "global x", 'clear("sky")', 'draw_rect(0, 200, 320, 40, "green")', 'draw_circle(160, 60, 20, "yellow")', 'draw_text("Hi", 10, 10)', "draw_hero(x, 180)", "draw_coin(x, y)", 'key_down("left")', "touching(x, y, x2, y2)");
+  if (mode === "console" && w >= 4) t.push("str()");
+  return t;
+}
 let L = null; // the open level controller
 function stopLevel() { if (L) { L.destroy(); L = null; } closeModal(); }
 
@@ -426,7 +494,29 @@ function makeEditor(host, value, opts = {}) {
     });
     let marked = null;
     cm.on("change", () => { if (marked !== null) { cm.removeLineClass(marked, "background", "cm-error-line"); marked = null; } opts.onChange && opts.onChange(); });
+    let touched = false;
+    cm.on("focus", () => { touched = true; });
+    cm.on("beforeChange", (c, ch) => {
+      if (ch.text && ch.update && ch.text.some((l) => /[“”‘’]/.test(l))) ch.update(ch.from, ch.to, ch.text.map((l) => l.replace(/[“”]/g, '"').replace(/[‘’]/g, "'")));
+    });
     return {
+      insert: (txt) => {
+        if (!touched) { const last = cm.lastLine(); cm.setCursor({ line: last, ch: cm.getLine(last).length }); }
+        const cur = cm.getCursor(), line = cm.getLine(cur.line), before = line.slice(0, cur.ch);
+        const inline = /(\bif |\bwhile |\belif |\(|, |= |\+ |\band |\bor |\bnot |\[)$/.test(before);
+        if (!inline && line.trim() !== "") {
+          cm.setCursor({ line: cur.line, ch: line.length });
+          cm.execCommand("newlineAndIndent");
+        }
+        cm.replaceSelection(txt);
+        const c = cm.getCursor();
+        if (/^(if|elif|while) :$/.test(txt)) cm.setCursor({ line: c.line, ch: c.ch - 1 });
+        else if (/""\)$/.test(txt)) cm.setCursor({ line: c.line, ch: c.ch - 2 });
+        else if (/\(\)$/.test(txt)) cm.setCursor({ line: c.line, ch: c.ch - 1 });
+        else if (txt.endsWith(":")) cm.execCommand("newlineAndIndent");
+        touched = true;
+        cm.focus();
+      },
       get: () => cm.getValue(), set: (v) => cm.setValue(v), focus: () => cm.focus(), refresh: () => cm.refresh(),
       mark: (n) => { if (n < 1 || n > cm.lineCount()) return; marked = n - 1; cm.addLineClass(marked, "background", "cm-error-line"); },
     };
@@ -438,7 +528,8 @@ function makeEditor(host, value, opts = {}) {
   });
   ta.addEventListener("input", () => opts.onChange && opts.onChange());
   host.appendChild(ta);
-  return { get: () => ta.value, set: (v) => (ta.value = v), focus: () => ta.focus(), refresh() {}, mark() {} };
+  return { get: () => ta.value, set: (v) => (ta.value = v), focus: () => ta.focus(), refresh() {}, mark() {},
+    insert: (txt) => { const s = ta.selectionStart; ta.setRangeText(txt, s, ta.selectionEnd, "end"); ta.focus(); } };
 }
 
 function freeLevel(p) {
@@ -468,6 +559,7 @@ function renderLevel() {
     <div><div style="font-weight:900;font-size:19px">${lvl.free ? "🛠️ " : `<span style="color:${w.color}">${lvl.id}</span> · `}${esc(lvl.title)} ${lvl.free ? "" : `<span class="typetag">${typeName}</span>`}</div>
     ${lvl.free ? "" : `<div class="note">World ${w.n}: ${w.name}</div>`}</div>
     <span class="spacer"></span>
+    ${muteBtn()}
     <button class="btn small" id="lv-ref">📖 Commands</button>
     ${lvl.hints.length ? `<button class="btn small" id="lv-hint">💡 Hint (<span id="hint-left">3</span> left)</button>` : ""}
   </div>
@@ -489,6 +581,7 @@ function renderLevel() {
             ${isPredict ? "" : `<button class="btn small" id="lv-reset" title="Start over with the original code">↺ Reset code</button>`}
           </div>
           <div id="editor"></div>
+          ${isPredict ? "" : `<div class="toolbox"><span class="tb-label">🧰 Toolbox <span class="note">click to add</span></span>${toolsFor(lvl).map((t) => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
           ${isPredict ? `<div class="choices" id="choices">${lvl.choices.map((c, i) => `<button class="choice" data-i="${i}">${esc(c)}</button>`).join("")}</div>` : ""}
         </div>
         <div class="stage-card">
@@ -536,6 +629,8 @@ class LevelCtl {
     if ($("#lv-hint")) { $("#lv-hint").onclick = () => this.hint(); this.updateHintBtn(); }
     $$("#speed button").forEach((b) => { b.classList.toggle("primary", +b.dataset.s === this.speed); b.onclick = () => { this.speed = +b.dataset.s; localStorage.setItem("cq.speed", this.speed); $$("#speed button").forEach((x) => x.classList.toggle("primary", x === b)); }; });
     $$("#choices .choice").forEach((b) => (b.onclick = () => this.answer(+b.dataset.i, b)));
+    $$(".toolbox .chip").forEach((b) => (b.onclick = () => { Sound.click(); this.ed.insert(b.dataset.t); }));
+    bindMute();
     const sw = $("#stage-wrap");
     this.kd = (e) => {
       if (!this.gameOn || document.activeElement !== sw) return;
@@ -623,7 +718,7 @@ class LevelCtl {
     try {
       res = await py.run({ code, setup: this.lvl.setup || "", check: this.lvl.free ? "" : (this.lvl.check || ""), mode, inject: this.lvl.inject || null });
     } catch (e) {
-      res = { error: e.timeout ? "Your code ran for too long (over 8 seconds). Is there a loop that never stops? Check that your while loop's condition can become False."
+      res = { error: e.timeout ? "Your code ran for too long (over 8 seconds), so I stopped it. A loop never ended! A while loop keeps going until its condition is False, so something inside the loop has to change, like fuel = fuel - 15 (not just fuel - 15)."
         : e.fatal ? "Python had a problem: " + e.fatal : "Python restarted. Try running again.", out: "", ok: false, frames: [] };
     }
     this.running = false;
@@ -637,7 +732,7 @@ class LevelCtl {
     if (res.error) {
       this.print(`🐞 ${esc(res.error)}`, "err");
       const m = /^Line (\d+):/.exec(res.error); if (m) this.ed.mark(+m[1]);
-      this.sessionFails++;
+      this.sessionFails++; Sound.error();
       this.feedback("bad", `🐞 Your code hit an error. Read the red message in the output, it tells you what went wrong.`);
       return;
     }
@@ -645,10 +740,14 @@ class LevelCtl {
     if (mode === "game" && res.hasUpdate) this.startGame();
     else if (mode === "game" && this.lvl.free) this.print(`<span class="muted">Tip: add def update(): to make a game.</span>`);
     if (this.lvl.free) return;
-    if (res.ok) { this.feedback("good", `✅ ${esc(res.msg)}`); this.complete(this.starsNow()); }
+    if (res.ok) {
+      this.feedback("good", `✅ ${esc(res.msg)}`);
+      const stars = this.starsNow();
+      if (mode === "game") setTimeout(() => this.alive && this.complete(stars), 1800); else this.complete(stars);
+    }
     else { this.sessionFails++; this.feedback("bad", `🤔 ${esc(res.msg)}`); }
   }
-  starsNow() { const h = this.sessionHints, f = this.sessionFails; return h === 0 && f <= 3 ? 3 : h <= 1 ? 2 : 1; }
+  starsNow() { const h = this.sessionHints; return h === 0 ? 3 : h === 1 ? 2 : 1; }
   play(frames) {
     const token = ++this.anim;
     return new Promise((resolve) => {
@@ -662,7 +761,13 @@ class LevelCtl {
         if (!b) { this.view = { kind: "grid", f: a, pos: a.h }; return resolve(); }
         const k = Math.min(1, (now - t0) / per());
         this.view = { kind: "grid", f: k < 0.5 ? a : b, pos: [a.h[0] + (b.h[0] - a.h[0]) * k, a.h[1] + (b.h[1] - a.h[1]) * k] };
-        if (k >= 1) { i++; t0 = now; }
+        if (k >= 1) {
+          i++; t0 = now;
+          const nf = frames[i];
+          if (nf && this.speed < 5) {
+            if (nf.n > a.n) Sound.coin(); else if (nf.b) Sound.bonk(); else if (nf.p.length > a.p.length) Sound.paint(); else if (nf.h[0] !== a.h[0] || nf.h[1] !== a.h[1]) Sound.step();
+          }
+        }
         requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
@@ -702,12 +807,12 @@ class LevelCtl {
     const newRank = rankOf(p.xp);
     const idx = LEVEL_INDEX[this.lvl.id], next = LEVELS[idx + 1];
     const worldFinished = next && next.world !== this.lvl.world;
-    confetti();
+    confetti(); Sound.win();
     const m = modal(`
       <h2>${this.lvl.id === "6-6" ? "👑 YOU BEAT CODE QUEST! 👑" : worldFinished ? `🎉 WORLD ${this.lvl.world} COMPLETE! 🎉` : "LEVEL COMPLETE!"}</h2>
       <div class="stars-big" style="color:var(--accent)">${[0, 1, 2].map((i) => `<span>${i < stars ? "★" : "☆"}</span>`).join("")}</div>
       ${xp ? `<div style="font-size:22px;font-weight:900">+${xp} XP</div>` : `<div class="note">Replay done. Same stars as before.</div>`}
-      ${stars < 3 ? `<div class="note" style="margin-top:6px">${this.lvl.type === "predict" ? "Get it on the first try for 3 stars." : "Tip: no hints and only a few tries = 3 stars."}</div>` : ""}
+      ${stars < 3 ? `<div class="note" style="margin-top:6px">${this.lvl.type === "predict" ? "Get it on the first try for 3 stars." : "Solve it with no hints for 3 stars. Running your code as many times as you want is free!"}</div>` : ""}
       ${newRank > oldRank ? `<div style="margin-top:14px;font-size:18px;font-weight:900">⬆️ RANK UP: <span style="color:var(--accent)">${RANKS[newRank].name}</span>!${HERO_COLORS.some((c) => c.rank === newRank) ? `<br><span class="note">New hero color unlocked! 🎨</span>` : ""}</div>` : ""}
       ${newBadges.map((b) => `<div style="margin-top:12px;font-size:17px;font-weight:800">${b.icon} New badge: ${b.name}</div>`).join("")}
       ${newRewards.map((r) => `<div class="reward-banner" style="margin-top:14px">🎁 YOU EARNED A REWARD: <span style="color:var(--accent)">${esc(r.text)}</span><br><span class="note">Go tell a grown-up!</span></div>`).join("")}
@@ -805,7 +910,7 @@ function renderParent() {
       <p><b>40 levels in 6 worlds</b>, from "print a message" to "build a whole game from scratch." Each world teaches one big idea:</p>
       <ul class="plist">${WORLDS.map((w) => `<li><b>${w.icon} World ${w.n}, ${w.name}:</b> ${w.parent}</li>`).join("")}</ul>
       <p><b>Level types:</b> ⌨️ write code · 🐛 Bug Hunt (fix broken code) · 🧠 Brain Scan (predict what code does) · 🧩 Blocks → Python (rewrite MakeCode-style blocks in Python).</p>
-      <p><b>Stars:</b> 3 for solving it with no hints and few tries, fewer when hints are used. Hints never show the full answer until the third one.</p>
+      <p><b>Stars:</b> 3 for solving a level with no hints, 2 with one hint, 1 with more. Running code is always free, so they're encouraged to experiment. Only the third hint shows the full answer.</p>
       <p><b>Python is real Python.</b> Everything they type here works in real Python, like in the DK book or any job.</p>
     </div>
   </div>`;
