@@ -115,7 +115,8 @@ window.CQ_LESSONS = {
 <tr><td><code>speed &gt; 100</code></td><td>more than 100</td></tr>
 <tr><td><code>speed &lt; 100</code></td><td>less than 100</td></tr>
 <tr><td><code>speed &gt;= 100</code></td><td>100 or more</td></tr>
-<tr><td><code>speed == 100</code></td><td>EXACTLY 100, only that one number</td></tr></table>`,
+<tr><td><code>speed == 100</code></td><td>EXACTLY 100, only that one number</td></tr>
+<tr><td><code>speed != 100</code></td><td>anything except 100</td></tr></table>`,
   ex: `if lives < 1:\n    print("Game over")`,
   steps: [`lives is 0: is 0 less than 1? Yes, so Game over prints.`,
           `lives is 3: is 3 less than 1? No, so nothing prints.`],
@@ -159,7 +160,7 @@ window.CQ_LESSONS = {
   steps: [`is_day is True and hp is 80: True and True, so Go explore!`,
           `is_day is True and hp is 20: True and False. Not both, so Rest first.`],
   watch: [`Write the whole question on each side: «coins >= 10 and has_key».`,
-          `A True/False variable can be used by itself: «if has_key:».`,
+          `A True/False variable can be used by itself: «if has_key:». «not» flips it: «if not has_key:» means "if they don't have the key".`,
           `«True» and «False» start with capital letters.`],
 },
 "weekend": {
@@ -251,7 +252,8 @@ window.CQ_LESSONS = {
   steps: [`steps goes 6, 12, 18, 24. trips goes 1, 2, 3, 4.`,
           `When steps is 24, «24 < 20» is No, so the loop stops.`,
           `It prints 4.`],
-  watch: [`Both "add" lines must be indented, inside the loop.`],
+  watch: [`Both "add" lines must be indented, inside the loop.`,
+          `Shortcut: «weeks += 1» means the same as «weeks = weeks + 1». You'll see it a lot in game code.`],
 },
 "wall-walk": {
   idea: [`A «while» loop with «path_clear()» keeps walking until Pixel reaches a wall. It works on any map, however far away the wall is.`],
@@ -495,10 +497,12 @@ window.CQ_LESSONS = {
   steps: [`Holding up: y gets smaller, so the hero moves **up** (y counts down from the top).`,
           `If the hero's top goes past 0, it's pushed back to 0, so it can't leave the screen.`],
   watch: [`Use separate «if»s, not «elif», so every key works.`,
+          `«pass» means "do nothing yet". It's a placeholder. Replace it with your code.`,
           `Click the game screen first so it hears your keys.`],
 },
 "pz-jump": {
-  idea: [`Jumping is a speed, «vy», that gravity changes every frame. A **negative** vy moves up, and gravity adds to it until Pixel falls back down.`],
+  idea: [`Jumping is a speed, «vy», that gravity changes every frame. A **negative** vy moves up, and gravity adds to it until Pixel falls back down.`,
+         `**Why «global vy»?** Variables made at the top belong to the whole game. A function that wants to **change** one has to say «global vy» on its first line. Without it, Python makes a separate, temporary vy inside the function, and the real one never changes.`],
   steps: [`Press up: «vy = -12», so Pixel moves up 12.`,
           `Gravity each frame: vy goes -11, -10, -9... Pixel slows down.`,
           `At 0 he's at the top. Then vy goes positive and he falls.`,
@@ -508,7 +512,7 @@ window.CQ_LESSONS = {
 },
 "pz-collide": {
   idea: [`«hero.colliderect(coin)» is True when the two pictures overlap. That's how every game knows two things touched.`,
-         `«random.randint(20, 620)» picks a random whole number from 20 to 620.`],
+         `«random.randint(20, 620)» picks a random whole number from 20 to 620. The line «import random» at the top unlocks the random tools.`],
   ex: `if hero.colliderect(heart):\n    lives += 1\n    sounds.powerup.play()\n    heart.x = random.randint(20, 620)\n    heart.y = 0`,
   steps: [`Every frame, check whether they overlap.`,
           `If they do: add 1, play a sound, and move the heart to a new random spot at the top.`],
@@ -530,6 +534,7 @@ window.CQ_LESSONS = {
   steps: [`Press the up arrow once, and the sound plays once.`,
           `Holding it down doesn't repeat it.`],
   watch: [`«lasers.append(Actor("laser", ship.pos))» adds one laser where the ship is.`,
+          `«lasers.remove(laser)» takes that one laser out of the list.`,
           `When removing items, loop over «lasers[:]» (a copy) so the loop doesn't skip any.`],
 },
 "brain-game": {
@@ -561,7 +566,8 @@ window.CQ_LESSONS = {
   ex: `    def heal(self, amount):\n        self.hp = self.hp + amount\n        if self.hp > 100:\n            self.hp = 100\n\n    def is_hurt(self):\n        return self.hp < 50`,
   steps: [`«m.heal(30)» adds 30 to **that** monster's hp, and never goes over 100.`,
           `«m.is_hurt()» returns True or False. «return self.hp < 50» answers the question in one line.`],
-  watch: [`Methods are indented inside the class, lined up with «def roar».`],
+  watch: [`Methods are indented inside the class, lined up with «def roar».`,
+          `«max(0, x)» gives whichever is bigger, so the answer never goes below 0.`],
 },
 "brain-objects": {
   idea: [`Every object keeps **its own copy** of its data. Changing one object doesn't change the other.`],
@@ -726,7 +732,8 @@ window.CQ_LESSONS = {
   idea: [`A 3D point has x, y and z, where z is how far away it is. To put it on the flat screen, **divide by z**.`],
   ex: `sx = 320 + x * FOV / z\nsy = 240 + y * FOV / z`,
   steps: [`Twice as far away (double z) means half as far from the middle. That's perspective!`,
-          `320 and 240 move the result to the middle of the screen.`],
+          `320 and 240 move the result to the middle of the screen.`,
+          `A function can return two things with a comma: «return sx, sy». Get both back with «sx, sy = project(x, y, z)».`],
 },
 "cube": {
   idea: [`A cube has 8 corners («POINTS») and 12 edges. Each edge is a pair of corner numbers, like «(0, 1)».`,
@@ -765,7 +772,8 @@ window.CQ_LESSONS = {
   ex: `nx = px + math.cos(angle) * 0.05\nny = py + math.sin(angle) * 0.05`,
   steps: [`Work out where you **would** be («nx», «ny»).`,
           `Check the map there.`,
-          `If it isn't "#", move: «px, py = nx, ny».`],
+          `If it isn't "#", move: «px, py = nx, ny» sets both at once.`],
+  watch: [`«!=» means "is not equal to".`],
 },
 "final-boss": {
   idea: [`Everything comes together. Build your own 3D maze and escape it!`],

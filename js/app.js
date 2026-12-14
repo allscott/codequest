@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -328,6 +328,7 @@ function renderMap() {
     ${rewards.map((r) => `<div class="reward-banner">🎁 Next reward: <span style="color:var(--accent)">${esc(r.text)}</span> when you ${esc(rewardGoalText(r))} ${rewardProgress(p, r)}</div>`).join("")}
     <div class="map-actions">
       <button class="btn small" id="m-badges">🏅 Badges</button>
+      <button class="btn small" id="m-notes">📓 Notebook</button>
       <button class="btn small" id="m-color">🎨 Hero color</button>
       <button class="btn small" id="m-free" ${done(p, "move") || p.unlockAll ? "" : "disabled title='Unlocks after Make a Move'"}>🛠️ Free Build</button>
       <button class="btn small" id="m-suggest">💡 Suggest a level</button>
@@ -364,6 +365,7 @@ function renderMap() {
   $("#m-switch").onclick = () => go("profiles");
   $("#m-ref").onclick = refModal;
   $("#m-badges").onclick = badgesModal;
+  $("#m-notes").onclick = () => notebookModal();
   $("#m-suggest").onclick = suggestModal;
   $("#m-free").onclick = () => go("level", { levelId: "free" });
   $("#m-color").onclick = () => {
@@ -530,7 +532,7 @@ function toolsFor(lvl) {
     if (w >= 2) t.push('path_clear("right")');
   }
   if (w >= 2) t.push("if :", "else:");
-  if (w >= 2 && lvl.id !== "2-1" && lvl.id !== "2-2") t.push("elif :");
+  if (w >= 2 && (lvl.free || w > 2 || LEVEL_INDEX[lvl.id] >= LEVEL_INDEX["elif"])) t.push("elif :");
   if (w >= 3) t.push("for i in range(3):", "while :");
   if (w >= 4) t.push("def name():", "return ");
   if (w >= 5) t.push("[]", ".append()", "len()");
@@ -597,6 +599,7 @@ function makeEditor(host, value, opts = {}) {
       fit: () => {
         // fill the space left on screen, leaving room for the toolbox and the feedback line
         const top = cm.getWrapperElement().getBoundingClientRect().top + window.scrollY;
+        if (opts.readOnly) { cm.setSize(null, Math.min(420, cm.lineCount() * 21 + 24)); return; }  // predict: just fit the code
         cm.setSize(null, Math.max(240, window.innerHeight - top - 130));
       },
       mark: (n) => { if (n < 1 || n > cm.lineCount()) return; marked = n - 1; cm.addLineClass(marked, "background", "cm-error-line"); },
@@ -634,6 +637,25 @@ function hangCode(code) {
     return `<span style="display:block;padding-left:${n + 4}ch;text-indent:-4ch">${esc(ln.trimStart()) || "&nbsp;"}</span>`;
   }).join("");
 }
+function learnedLine(lvl) {
+  const L = (window.CQ_LESSONS || {})[lvl.id];
+  if (!L || lvl.type === "predict") return "";
+  const first = L.idea[0].split(/(?<=[.!])\s/)[0];
+  return `<div class="learned">🧠 <b>You learned:</b> ${lmd(first)}<div class="note">It's saved in your 📓 Notebook.</div></div>`;
+}
+function notebookModal(focusId) {
+  const p = P(); if (!p) return;
+  const L = window.CQ_LESSONS || {};
+  const got = LEVELS.filter((l) => L[l.id] && l.type !== "predict" && (done(p, l.id) || l.id === focusId));
+  const byWorld = WORLDS.map((w) => ({ w, ls: got.filter((l) => l.world === w.n) })).filter((x) => x.ls.length);
+  const body = byWorld.length ? byWorld.map(({ w, ls }) => `<h3 style="color:${w.color}">${w.icon || ""} World ${w.n}: ${esc(w.name)}</h3>` + ls.map((l) => {
+    const x = L[l.id];
+    return `<details class="nb-item"${l.id === focusId ? " open" : ""}><summary><b>${l.num} ${esc(l.title)}</b>: ${lmd(x.idea[0].split(/(?<=[.!])\s/)[0])}</summary>
+      ${x.idea.map((t) => `<p>${lmd(t)}</p>`).join("")}${x.extra || ""}${x.ex ? `<pre class="hang">${hangCode(x.ex)}</pre>` : ""}${x.watch ? `<ul>${x.watch.map((t) => `<li>⚠️ ${lmd(t)}</li>`).join("")}</ul>` : ""}</details>`;
+  }).join("")).join("") : `<p>Your notebook fills up as you beat levels. Every lesson you finish gets saved here, so you can look things up later.</p>`;
+  modal(`<h2>📓 My Notebook</h2><p class="note">Everything you've learned so far. Click a lesson to open it.</p><div class="notebook lesson">${body}</div><div class="modal-actions"><button class="btn primary" id="nb-close">Close</button></div>`);
+  $("#nb-close").onclick = closeModal;
+}
 function lessonHtml(lvl, bridge = "") {
   const L = (window.CQ_LESSONS || {})[lvl.id];
   if (!L) return `<div class="learn">${lvl.learn}</div>${bridge}`;
@@ -665,6 +687,7 @@ function renderLevel() {
     ${lvl.free ? "" : `<div class="note">World ${w.n}: ${w.name}</div>`}</div>
     <span class="spacer"></span>
     ${muteBtn()}
+    ${lvl.free ? "" : `<button class="btn small" id="lv-notes" title="Every lesson you've finished">📓 Notebook</button>`}
     <button class="btn small" id="lv-ref">📖 Commands</button>
     ${lvl.hints.length ? `<button class="btn small" id="lv-hint">💡 Hint (<span id="hint-left">3</span> left)</button>` : ""}
   </div>
@@ -690,7 +713,7 @@ function renderLevel() {
             ${isPredict ? "" : `<button class="btn small" id="lv-reset" title="Start over with the original code">↺ Reset code</button>`}
           </div>
           <div id="editor"></div>
-          ${isPredict ? "" : `<div class="toolbox ${tbOpen(lvl) ? "" : "closed"}"><button class="tb-label" id="tb-toggle">🧰 Toolbox <span class="note">${tbOpen(lvl) ? "click to add ▾" : "show ▸"}</span></button>${toolsFor(lvl).map((t) => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
+          ${isPredict ? "" : `<div class="toolbox ${tbOpen(lvl) ? "" : "closed"}"><button class="tb-label" id="tb-toggle">🧰 Toolbox <span class="note">${tbOpen(lvl) ? "click to add ▾" : "show ▸"}</span></button>${(() => { const prev = !lvl.free && LEVEL_INDEX[lvl.id] > 0 ? toolsFor(LEVELS[LEVEL_INDEX[lvl.id] - 1]) : null; return toolsFor(lvl).map((t) => `<button class="chip${prev && !prev.includes(t) ? " new" : ""}" data-t="${esc(t)}"${prev && !prev.includes(t) ? ' title="New in this level!"' : ""}>${esc(t)}</button>`).join(""); })()}</div>`}
           ${isPredict ? `<div class="choices" id="choices">${lvl.choices.map((c, i) => `<button class="choice" data-i="${i}">${esc(c)}</button>`).join("")}</div>` : ""}
         </div>
         <div class="stage-card">
@@ -730,6 +753,7 @@ class LevelCtl {
     if (this.ed.fit) { this.ed.fit(); this.fit = () => this.ed.fit(); addEventListener("resize", this.fit); }
     $("#lv-back").onclick = () => { this.saveCode(); go("map"); };
     $("#lv-ref").onclick = refModal;
+    if ($("#lv-notes")) $("#lv-notes").onclick = () => notebookModal();
     if ($("#lv-run")) $("#lv-run").onclick = () => this.run();
     $("#lv-stop").onclick = () => this.stopGame();
     if ($("#lv-reset")) $("#lv-reset").onclick = () => {
@@ -883,7 +907,9 @@ class LevelCtl {
     } else {
       this.wrong++; btn.classList.add("wrong"); btn.disabled = true;
       if (!this.lvl.free) { this.st.attempts++; save(); }
-      this.feedback("bad", `Not quite! Look again, one line at a time. ${this.wrong >= 2 ? "Try a 💡 hint." : ""}`);
+      const how = ((window.CQ_LESSONS || {})[this.lvl.id] || {}).steps || [];
+      const tip = how.length ? how[how.length - 1 - ((this.wrong - 1) % how.length)] : "Go one line at a time.";
+      this.feedback("bad", `Not quite! Tip: ${lmd(tip)} ${this.wrong >= 2 ? "Or try a 💡 hint." : ""}`);
     }
   }
   stopGame() { this.gameOn = false; const b = $("#lv-stop"); if (b && this.alive) b.classList.add("hidden"); }
@@ -918,7 +944,8 @@ class LevelCtl {
         $("#wu-go").onclick = () => this.startMission();
         return;
       }
-      this.feedback("bad", `🐞 Your code hit an error. Read the red message in the output, it tells you what went wrong.`);
+      const first = res.error.split("\n")[0];
+      this.feedback("bad", `🐞 ${esc(first)}${m ? ` <span class="note">(that line is marked in red)</span>` : ""}${this.stuckTip()}`);
       return;
     }
     if (!res.out && mode === "console") this.print(`<span class="muted">(nothing was printed)</span>`);
@@ -935,7 +962,14 @@ class LevelCtl {
       const stars = this.starsNow();
       if (mode === "game") setTimeout(() => this.alive && this.complete(stars), 1800); else this.complete(stars);
     }
-    else { this.sessionFails++; this.feedback("bad", `🤔 ${esc(res.msg)}`); }
+    else { this.sessionFails++; this.feedback("bad", `🤔 ${esc(res.msg)}${this.stuckTip()}`); }
+  }
+  stuckTip() {
+    if (this.sessionFails < 4 || this.lvl.free) return "";
+    const tips = [];
+    if (window.CQ_LESSONS && window.CQ_LESSONS[this.lvl.id]) tips.push("reread the 👀 Example on the left, it's the same shape");
+    if (this.sessionHints < 3) tips.push("try a 💡 hint");
+    return tips.length ? `<div class="note" style="margin-top:6px">Stuck? ${tips.join(", or ")}.</div>` : "";
   }
   starsNow() { const h = this.sessionHints; return h === 0 ? 3 : h === 1 ? 2 : 1; }
   play(frames) {
@@ -1008,6 +1042,7 @@ class LevelCtl {
     const m = modal(`
       <h2>${this.lvl.id === "final-boss" ? "👑 YOU BEAT CODE QUEST! 👑" : this.lvl.boss ? `👾 BOSS DEFEATED! WORLD ${this.lvl.world} COMPLETE! 🎉` : worldFinished ? `🎉 WORLD ${this.lvl.world} COMPLETE! 🎉` : "LEVEL COMPLETE!"}</h2>
       <div class="stars-big" style="color:var(--accent)">${[0, 1, 2].map((i) => `<span>${i < stars ? "★" : "☆"}</span>`).join("")}</div>
+      ${learnedLine(this.lvl)}
       ${xp ? `<div style="font-size:22px;font-weight:900">+${xp} XP</div>` : `<div class="note">Replay done. Same stars as before.</div>`}
       ${stars < 3 ? `<div class="note" style="margin-top:6px">${this.lvl.type === "predict" ? "Get it on the first try for 3 stars." : "Solve it with no hints for 3 stars. Running your code as many times as you want is free!"}</div>` : ""}
       ${newRank > oldRank ? `<div style="margin-top:14px;font-size:18px;font-weight:900">⬆️ RANK UP: <span style="color:var(--accent)">${RANKS[newRank].name}</span>!${HERO_COLORS.some((c) => c.rank === newRank) ? `<br><span class="note">New hero color unlocked! 🎨</span>` : ""}</div>` : ""}
