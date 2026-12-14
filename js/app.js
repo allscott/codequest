@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.4.2";
+const VERSION = "1.4.3";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -428,6 +428,9 @@ function refModal() {
   ${row("speed <= 100", "100 or less")}
   ${row("speed == 100", "EXACTLY 100, only that one number")}
   ${row("speed != 100", "anything except 100")}
+  </table>
+  <h4>Long lines</h4><table>
+  ${row("draw(a, b,<br>&nbsp;&nbsp;&nbsp;&nbsp; c, d)", "Inside ( ) or [ ], you can press Enter after a comma and keep going on the next line. Line it up under the first thing in the brackets. Real Python code keeps lines under about 80 letters.")}
   </table>
   <h4>Pixel's commands (grid levels)</h4><table>
   ${row("move_right(3)", "Walk right 3 squares. Also move_left, move_up, move_down.")}
