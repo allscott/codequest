@@ -46,7 +46,7 @@ def _reset():
 
 def _snap(bump=False):
     if len(S["frames"]) >= MAX_FRAMES:
-        raise StopRun("Whoa, your hero took way too many steps! Is a loop running forever?")
+        raise StopRun("Whoa, Pixel took way too many steps! Is a loop running forever, or is a function call indented inside its own def (so it calls itself)?")
     S["frames"].append({
         "h": list(S["hero"]), "c": S["color"], "s": S["said"], "bg": S["bg"],
         "p": [[k[0], k[1], v] for k, v in S["paint"].items()],
@@ -221,6 +221,8 @@ def _xy(p, name="pos"):
         x, y = p
         return float(x), float(y)
     except Exception:
+        if p is None:
+            raise StopRun(f"{name} got None (nothing) instead of a position. Did a function forget to return (x, y)?")
         raise StopRun(f"{name} needs two numbers, like (100, 200). You gave {p!r}.")
 
 
@@ -522,7 +524,8 @@ def _guess_syntax(text, msg):
     if any(q in t for q in "“”‘’"):
         return "Those are curly “fancy” quotes. Python needs plain straight quotes: \" or '."
     if re.match(r"^else\s+if\b", t):
-        return "In Python, \"else if\" is spelled elif. Like this:  elif score >= 50:"
+        fixed = re.sub(r"^else\s+if\b", "elif", t)
+        return f"In Python, \"else if\" is spelled elif. Like this:  {fixed}"
     if "&&" in t or "||" in t:
         return "Python uses the words and / or instead of && and ||."
     if "=<" in t or "=>" in t:
@@ -567,7 +570,7 @@ def _close(bad, ns):
     pool = list(GRID_API + GAME_API) + ["print", "range", "len", "str", "int", "True", "False", "None", "random", "global", "return"]
     if ns:
         pool += [k for k in ns if not k.startswith("_")]
-    m = difflib.get_close_matches(bad, pool, n=1, cutoff=0.7) or difflib.get_close_matches(bad.lower(), pool, n=1, cutoff=0.7)
+    m = difflib.get_close_matches(bad, pool, n=1, cutoff=0.8) or difflib.get_close_matches(bad.lower(), pool, n=1, cutoff=0.8)
     return m[0] if m else None
 
 
@@ -611,12 +614,25 @@ def friendly(e, src="", ns=None):
         if bad in ("right", "left", "up", "down", "space"):
             return f"{where}Directions need quotes around them, like \"{bad}\"."
         import re as _re
+        if bad in ("random", "math", "time"):
+            return f"{where}To use {bad}, Python needs  import {bad}  on the very first line of your code."
+        if src and _re.search(r"^\s+(class|def)\s+" + _re.escape(bad) + r"\b", src, _re.M):
+            return (f"{where}You made {bad}, but it's indented inside something else, so Python can't see it here. "
+                    f"Move the  class {bad}  or  def {bad}  line all the way to the left (no spaces in front).")
         if src and _re.search(r"^\s*" + _re.escape(bad) + r"\s*(=[^=]|\+=|-=)", src, _re.M):
             return (f"{where}You're using '{bad}' before it has a value. Python reads top to bottom, "
                     f"so first give it a starting value on a line above, like  {bad} = 0")
         guess = _close(bad, ns)
         if guess and guess != bad:
             return f"{where}Python doesn't know the word '{bad}'. Did you mean {guess}? (Python cares about spelling and capitals.)"
+        if bad.isupper() and len(bad) > 1:
+            return f"{where}Python doesn't know '{bad}' yet. Set it near the top first, like  {bad} = 640"
+        if src and _re.search(r"^(class|def)\s+" + _re.escape(bad) + r"\b", src, _re.M):
+            src_lines = src.splitlines()
+            if line and 0 < line <= len(src_lines) and src_lines[line - 1][:1] in (" ", "\t"):
+                return (f"{where}This line is indented, so Python thinks it's inside {bad} (or another block). "
+                        f"If it should run on its own, take the spaces off the front of line {line}.")
+            return f"{where}'{bad}' is used before the line that makes it. Python reads top to bottom, so move this line below where {bad} is made."
         if bad[:1].isupper():
             return f"{where}Python doesn't know the word '{bad}'. If you meant it as words (like a name), put it in quotes: \"{bad}\""
         return f"{where}Python doesn't know the word '{bad}'. Check the spelling, put it in quotes if it's words, or make the variable before you use it."
@@ -636,8 +652,12 @@ def friendly(e, src="", ns=None):
             return where + "To get something out of a dictionary use square brackets and quotes, like player[\"level\"], not player.level."
         return where + "That thing doesn't have that ability: " + msg
     if isinstance(e, TypeError):
+        if "not supported between instances of" in msg and "'str'" in msg:
+            return where + "You're comparing words and a number. Is a number in quotes somewhere, like \"100\"? Numbers don't need quotes: fuel = 100"
+        if "NoneType" in msg and ("unsupported operand" in msg or "concatenate" in msg or "not supported between" in msg):
+            return where + "Something here is None (nothing). Did a function forget to return its answer?"
         if "can only concatenate str" in msg or "unsupported operand" in msg and "str" in msg:
-            return where + "You're gluing words and a number together with +. Turn the number into words with str(), like \"Score: \" + str(score). Or use commas in print()."
+            return where + "You're mixing words and a number with +. If a number is in quotes (like \"0\"), take the quotes off. To show a number in a sentence, use str(): \"Score: \" + str(score)"
         if "NoneType" in msg and ("unpack" in msg or "iterable" in msg or "subscriptable" in msg):
             return where + "A function gave back None (nothing) instead of an answer. Did you forget return?"
         if "missing 1 required positional argument: 'self'" in msg:
@@ -792,6 +812,8 @@ def sim(r, frames, keys=lambda i: (), presses=lambda i: ()):
 
 def size(r):
     w, h = r.ns.get("WIDTH", 800), r.ns.get("HEIGHT", 600)
+    if not isinstance(w, (int, float)) or not isinstance(h, (int, float)):
+        return 800, 600
     try:
         return max(50, min(1600, int(w))), max(50, min(1200, int(h)))
     except Exception:

@@ -8,6 +8,44 @@ def _strip(code):
     except Exception:
         return code
 
+def _missing_globals(code):
+    """Functions that assign to a top-level variable without a global line (a silent bug)."""
+    import ast
+    try:
+        tree = ast.parse(code)
+    except Exception:
+        return []
+    top = set()
+    for n in tree.body:
+        if isinstance(n, ast.Assign):
+            for t in n.targets:
+                if isinstance(t, ast.Name): top.add(t.id)
+        elif isinstance(n, (ast.AugAssign, ast.AnnAssign)) and isinstance(n.target, ast.Name):
+            top.add(n.target.id)
+    found = []
+    for f in tree.body:
+        if not isinstance(f, ast.FunctionDef):
+            continue
+        declared = set()
+        params = {a.arg for a in f.args.args}
+        assigned = []
+        for n in ast.walk(f):
+            if isinstance(n, ast.Global): declared.update(n.names)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id in top and n.id not in params:
+                assigned.append(n.id)
+        for name in assigned:
+            if name not in declared and (f.name, name) not in found:
+                found.append((f.name, name))
+    return found
+
+def _global_tip(code):
+    miss = _missing_globals(code)
+    if not miss:
+        return ""
+    fn, name = miss[0]
+    return (f" TIP: {fn}() changes {name}, but it has no  global {name}  line, so Python makes a separate "
+            f"copy that disappears. Add  global {name}  as the first line inside {fn}().")
+
 def _run_level(code, setup, check, mode, inject_json="null"):
     global _live
     inject = json.loads(inject_json)
@@ -31,8 +69,12 @@ def _run_level(code, setup, check, mode, inject_json="null"):
             exec(check, env)
             ok, msg = env["check"]()
             res["ok"], res["msg"] = bool(ok), str(msg)
+        except KeyError as e:
+            res["ok"], res["msg"] = False, f"I can't find a variable called {e.args[0]!s}. Did you rename or delete it? Keep the names from the starter code, because the checker looks for them."
         except Exception as e:
-            res["ok"], res["msg"] = False, "The checker got confused: " + stage.friendly(e)
+            res["ok"], res["msg"] = False, stage.friendly(e)
+        if res["ok"] is False:
+            res["msg"] += _global_tip(code)
     if mode == "game" and res["hasUpdate"]:
         _live = stage.run(code, setup, inject)  # fresh copy to play
     return json.dumps(res)

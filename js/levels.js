@@ -158,7 +158,7 @@ def check():
   learn: `<p>To change a variable, take what's in it, add to it, and put it back:</p>
 <pre>coins = coins + 10</pre>`,
   bridge: { blocks: [{ c: "var", t: "change coins by 10" }], py: "coins = coins + 10" },
-  task: `Add 10 to <code>coins</code> three times (one line per chest). Then print <code>coins</code>.`,
+  task: `Keep <code>coins = 0</code> at the top. That's your starting amount. Below it, add 10 to <code>coins</code> three times (one line per chest). Then print <code>coins</code> (no quotes!).`,
   starter: `coins = 0\n`,
   check: `
 def check():
@@ -179,7 +179,7 @@ def check():
   story: "7 coins worth 10 points each, plus a 25 point bonus. What's the final score?",
   learn: `<p>Python does math: <code>+</code> <code>-</code> <code>*</code> (times) <code>/</code> (divide).</p>
 <pre>total = apples * 2 + 1</pre>`,
-  task: `Make <code>score</code> using the <code>coins</code> and <code>bonus</code> variables (don't type the answer!). Then print it.`,
+  task: `Finish line 3: make <code>score</code> out of the words <code>coins</code> and <code>bonus</code>, so Python does the math (don't type the answer!). Then print it.`,
   starter: `coins = 7\nbonus = 25\nscore = \nprint(score)\n`,
   check: `
 def check():
@@ -488,6 +488,8 @@ def check():
 def check():
     if not uses("for"):
         return False, "Use a for loop."
+    if "i" in lines:
+        return False, "You printed the letter i. Take the quotes away to show the number inside i: print(i)"
     if lines != [str(n) for n in range(1, 11)]:
         got = ", ".join(lines[:12]) or "nothing"
         return False, f"It should print 1 up to 10. Yours: {got}. Remember the stop number isn't included!"
@@ -525,6 +527,8 @@ def check():
   starter: `for i in range(10, 0):\n    print(i)\n    print("Liftoff!")\n`,
   check: `
 def check():
+    if "i" in lines:
+        return False, "You printed the letter i. Take the quotes away to show the number inside i: print(i)"
     want = [str(n) for n in range(10, 0, -1)] + ["liftoff!"]
     if [l.lower() for l in lines] != want:
         return False, f"Print 10 down to 1, then Liftoff! once. Yours: {', '.join(lines[:12]) or 'nothing'}"
@@ -717,6 +721,8 @@ def check():
 def check():
     if not callable(ns.get("hop")):
         return False, "Make the function: def hop():"
+    if state["collected"] >= 5 and state["hero"][0] > state["goal"][0]:
+        return False, "Too many hops! Pixel went past the flag. The flag is 4 squares away, so hop 4 times."
     if tuple(state["hero"]) != state["goal"] or state["collected"] < 5:
         return False, f"Pixel got {state['collected']} of 5 coins. Hop more times! (Each hop moves 1 square right.)"
     return True, "Hop, hop, hop! One command, used again and again. 🕺"
@@ -885,7 +891,7 @@ def check():
         if e:
             return False, e
         if v != want:
-            return False, f"take_hit({hp}, {d}) should return {want}, but gave {v}."
+            return False, f"take_hit({hp}, {d}) should return {want}, but gave {v!r}." + (" (That's words in quotes, not a number!)" if isinstance(v, str) else "")
     return True, "Health system complete! 💪"
 `,
   hints: ['"set hp to" is just hp = ...', "The if goes inside the function, and its line is indented again.", "def take_hit(hp, damage):\n    hp = hp - damage\n    if hp < 0:\n        hp = 0\n    return hp"],
@@ -1011,7 +1017,9 @@ def check():
         if t.error:
             return False, t.error
         if t.ns.get("total") != sum(b):
-            return False, f"With bags {b}, total should be {sum(b)} but it was {t.ns.get('total')}. Each time, ADD to the total: total = total + b"
+            if t.ns.get("total") is None:
+                return False, "Make a variable called total: start it at 0 before the loop (total = 0), then add each bag to it inside the loop."
+            return False, f"With bags {b}, total should be {sum(b)} but it was {t.ns.get('total')!r}. Each time, ADD to the total: total = total + b"
     return True, "Tested 4 sets of bags. Your total was right every time! 💰"
 `,
   hints: ["total = 0 before the loop.", "for b in bags: total = total + b", "total = 0\nfor b in bags:\n    total = total + b\nprint(total)"],
@@ -1032,7 +1040,9 @@ def check():
         if t.error:
             return False, t.error
         if t.ns.get("best") != max(sc):
-            return False, f"With scores {sc}, best should be {max(sc)} but it was {t.ns.get('best')}."
+            if t.ns.get("best") is None:
+                return False, "Make a variable called best: start it as the first score (best = scores[0]), then check every score with a loop."
+            return False, f"With scores {sc}, best should be {max(sc)} but it was {t.ns.get('best')!r}."
     return True, "Tested 4 scoreboards. You found the high score every time! 🏆"
 `,
   hints: ["Start with best = scores[0].", "for s in scores: and if s > best: best = s", "best = scores[0]\nfor s in scores:\n    if s > best:\n        best = s\nprint(best)"],
@@ -1087,7 +1097,9 @@ def check():
             return False, t.error
         want = sum(pr[i] for i in c)
         if t.ns.get("total") != want:
-            return False, f"With cart {c}, total should be {want} but it was {t.ns.get('total')}."
+            if t.ns.get("total") is None:
+                return False, "Make a variable called total: start it at 0 before the loop, then add each item's price inside the loop."
+            return False, f"With cart {c}, total should be {want} but it was {t.ns.get('total')!r}. Inside the loop: total = total + prices[item]"
     return True, "Cha-ching! Lists + dictionaries together. 🛒"
 `,
   hints: ["total = 0, then for item in cart:", "Inside: total = total + prices[item]", "total = 0\nfor item in cart:\n    total = total + prices[item]\nprint(total)"],
@@ -1459,9 +1471,11 @@ def check():
             return False, f"Add the method {name} inside the class (indented like roar)."
     v, o, e = capture(m.hit, 3)
     if e: return False, e
-    if m.hp != 7: return False, f"After hit(3), hp should be 7 but it's {m.hp}."
+    if isinstance(m.hp, str): return False, "hp is words in quotes, not a number. Numbers don't need quotes."
+    if m.hp != 7: return False, f"After hit(3), hp should be 7 but it's {m.hp!r}."
     capture(m.hit, 20)
-    if m.hp != 0: return False, f"hp should never go below 0. After a big hit it's {m.hp}."
+    if isinstance(m.hp, str): return False, "hp is words in quotes, not a number. Numbers don't need quotes."
+    if m.hp != 0: return False, f"hp should never go below 0. After a big hit it's {m.hp!r}."
     v, o, e = capture(m.is_alive)
     if v is not False: return False, "is_alive() should return False when hp is 0."
     v, o, e = capture(M("B", 5).is_alive)
@@ -1489,7 +1503,8 @@ def check():
   check: `
 def check():
     p = ns.get("player")
-    if p is None or not hasattr(p, "actor"): return False, "Keep player = Player()"
+    if p is None: return False, "Keep player = Player()"
+    if not hasattr(p, "actor"): return False, "The Player needs  self.actor = Actor(...)  inside __init__ (with self. in front)."
     x0 = p.actor.x
     f, err = sim(r, 10, lambda i: ["right"])
     if err: return False, err
@@ -1511,6 +1526,8 @@ def check():
 def check():
     es = ns.get("enemies", [])
     E = ns.get("Enemy")
+    if es and not hasattr(es[0], "actor"):
+        return False, 'Each Enemy needs  self.actor = Actor("slime", (x, y))  in __init__ (with self. in front).'
     if len(es) < 5 or not all(isinstance(e, E) for e in es):
         return False, f"Make 5 Enemy objects in a loop and append them to enemies. You have {len(es)}."
     ys = sorted(round(e.actor.y) for e in es)
@@ -1604,8 +1621,10 @@ def check():
     if not isinstance(P_, type) or not isinstance(C_, type):
         return False, "Make class Player and class Chaser."
     p = ns.get("player")
-    if not isinstance(p, P_) or not hasattr(p, "actor"):
-        return False, "Make player = Player(), with self.actor inside."
+    if not isinstance(p, P_):
+        return False, "Make the player object: player = Player()"
+    if not hasattr(p, "actor"):
+        return False, 'The Player needs  self.actor = Actor("hero", ...)  inside __init__ (with self. in front).'
     if not isinstance(ns.get("chasers"), list) or not hasattr(ns.get("gem"), "colliderect"):
         return False, "You need a list called chasers and a gem Actor."
     f, err = sim(r, 2)
