@@ -610,6 +610,10 @@ def friendly(e, src="", ns=None):
             return f"{where}Colors need quotes around them, like \"{bad.lower()}\"."
         if bad in ("right", "left", "up", "down", "space"):
             return f"{where}Directions need quotes around them, like \"{bad}\"."
+        import re as _re
+        if src and _re.search(r"^\s*" + _re.escape(bad) + r"\s*(=[^=]|\+=|-=)", src, _re.M):
+            return (f"{where}You're using '{bad}' before it has a value. Python reads top to bottom, "
+                    f"so first give it a starting value on a line above, like  {bad} = 0")
         guess = _close(bad, ns)
         if guess and guess != bad:
             return f"{where}Python doesn't know the word '{bad}'. Did you mean {guess}? (Python cares about spelling and capitals.)"
