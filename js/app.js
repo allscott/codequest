@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -14,7 +14,8 @@ const OLD_IDS = { "1-1": "hello", "1-2": "move", "1-3": "blocks1", "1-4": "vars"
   "3-1": "for", "3-2": "paint-trail", "3-3": "bug-countdown", "3-4": "stairs", "3-5": "while", "3-6": "wall-walk", "3-7": "nested",
   "4-1": "def", "4-2": "params", "4-3": "return", "4-4": "block-builder", "4-5": "bug-area", "4-6": "take-hit",
   "5-1": "lists", "5-2": "loot", "5-3": "rainbow", "5-4": "high-score", "5-5": "brain-lists", "5-6": "dicts", "5-7": "bug-worlds",
-  "6-1": "paint-screen", "6-2": "alive", "6-3": "controls", "6-4": "coin-catcher", "6-5": "dodge", "6-6": "final-boss" };
+};
+const OLD_W6 = ["pixels", "paint-screen", "game-loop", "alive", "controls", "jump", "coin-catcher", "dodge", "final-boss"];
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -58,12 +59,17 @@ const BADGES = [
 let DB = load();
 function load() {
   try { const d = JSON.parse(localStorage.getItem(STORE_KEY)); if (d && d.profiles) return migrate(d); } catch (e) {}
-  return { version: 2, profiles: [], pin: null, rewards: [], suggestions: [], created: Date.now() };
+  return { version: 3, profiles: [], pin: null, rewards: [], suggestions: [], created: Date.now() };
 }
 function migrate(d) {
   if ((d.version || 1) < 2) {
     d.profiles.forEach((p) => { const nl = {}; for (const [k, v] of Object.entries(p.levels || {})) nl[OLD_IDS[k] || k] = v; p.levels = nl; });
     d.version = 2;
+  }
+  if (d.version < 3) {
+    // World 6 was rebuilt with real Pygame Zero; its old levels no longer exist
+    d.profiles.forEach((p) => OLD_W6.forEach((id) => delete p.levels[id]));
+    d.version = 3;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); } catch (e) {}
   }
   return d;
@@ -94,7 +100,7 @@ class Py {
       this.ready = new Promise((res, rej) => { this._res = res; this._rej = rej; });
       this.w.onmessage = (e) => this.onMsg(e.data);
       this.w.onerror = (e) => { this._rej && this._rej(e.message); };
-      this.w.postMessage({ type: "init", indexURL: PYODIDE_URL, stageSrc: this.srcs.a, runnerSrc: this.srcs.b });
+      this.w.postMessage({ type: "init", indexURL: PYODIDE_URL, stageSrc: this.srcs.a, runnerSrc: this.srcs.b, images: window.CQAssets ? CQAssets.sizes() : {} });
       await this.ready;
       this.status = "ready";
     } catch (e) {
@@ -127,7 +133,7 @@ class Py {
     });
   }
   run(o) { return this.call({ type: "run", ...o }, 8000); }
-  frame(keys) { return this.call({ type: "frame", keys }, 2500); }
+  frame(held, pressed, clicks) { return this.call({ type: "frame", held, pressed, clicks }, 2500); }
 }
 const py = new Py();
 
@@ -420,18 +426,34 @@ function refModal() {
   ${row("coins_collected()", "How many coins Pixel has")}
   ${row('hero_color("blue") / background("navy")', "Change colors")}
   </table>
-  <h4>Game commands (World 6 and Free Build)</h4><table>
-  ${row("def update():", "Runs 30 times a second. Put your game in here!")}
-  ${row('clear("sky")', "Fill the screen")}
-  ${row('draw_rect(x, y, w, h, "green")', "Rectangle (x, y is the top-left)")}
-  ${row('draw_circle(x, y, r, "yellow")', "Circle (x, y is the center)")}
-  ${row('draw_text("Hi", x, y, "white", 12)', "Text. The last number is the size")}
-  ${row("draw_hero(x, y) / draw_coin(x, y)", "Draw Pixel (16×16) or a coin (12×12)")}
-  ${row('key_down("left")', 'True while a key is held: "left" "right" "up" "down" "space"')}
-  ${row("touching(x1, y1, x2, y2)", "True if two points are close (16 pixels)")}
-  ${row("global x", "Let update() change a variable made outside it")}
+  <h4>Pygame Zero game commands (World 6 on, and Free Build)</h4>
+  <p class="note">This is real Pygame Zero. These work on any computer with <code>pgzrun game.py</code>.</p><table>
+  ${row("WIDTH = 640 / HEIGHT = 480", "Window size (put at the top)")}
+  ${row("def draw():", "Paint the screen. Called every frame")}
+  ${row("def update():", "Change things. Called 60 times a second, before draw()")}
+  ${row("def on_key_down(key):", "Runs once when a key is pressed. if key == keys.SPACE:")}
+  ${row("def on_mouse_down(pos):", "Runs when you click. pos is (x, y)")}
+  ${row('hero = Actor("hero", (320, 240))', "A sprite. The position is its center")}
+  ${row("hero.draw()", "Draw it (inside draw())")}
+  ${row("hero.x / hero.y / hero.pos", "Where it is (center)")}
+  ${row("hero.left / .right / .top / .bottom", "Its edges")}
+  ${row('hero.image = "hero_walk"', "Change its picture")}
+  ${row("hero.colliderect(coin)", "True if two actors (or Rects) overlap")}
+  ${row("hero.distance_to(bat)", "How far away something is")}
+  ${row("keyboard.left / .space / .a", "True while that key is held")}
+  ${row('screen.fill("skyblue") / screen.clear()', "Fill the whole screen")}
+  ${row('screen.draw.text("Hi", (10, 10), fontsize=40, color="gold")', "Text. Or center=(320, 240)")}
+  ${row('screen.draw.filled_rect(Rect(x, y, w, h), "green")', "Filled rectangle")}
+  ${row('screen.draw.filled_circle((x, y), r, "gold")', "Filled circle. Also circle() for an outline")}
+  ${row('screen.draw.line((x1, y1), (x2, y2), "white")', "A line")}
+  ${row("sounds.coin.play()", "Play a sound")}
+  ${row("clock.schedule_interval(spawn, 1.0)", "Call spawn() every second")}
+  ${row("global score", "Let a function change a variable made outside it")}
   </table>
-  <h4>Colors</h4><p class="note">red, orange, yellow, green, blue, purple, pink, white, black, gray, brown, navy, sky, gold, teal, lime, darkgreen, darkblue, maroon</p>
+  <h4>Pictures</h4><p class="note">${(window.CQAssets ? CQAssets.names : []).join(", ")}</p>
+  <h4>Sounds</h4><p class="note">${(window.CQAssets ? CQAssets.SOUND_NAMES : []).map((n) => "sounds." + n).join(", ")}</p>
+  <h4>Grid colors (Worlds 1–5)</h4><p class="note">red, orange, yellow, green, blue, purple, pink, white, black, gray, brown, navy, sky, gold, teal, lime, darkgreen, darkblue, maroon</p>
+  <h4>Game colors (World 6 on)</h4><p class="note">Any normal color name: red, orange, gold, yellow, green, forestgreen, limegreen, skyblue, dodgerblue, navy, midnightblue, purple, violet, pink, hotpink, white, black, gray, lightgray, brown, saddlebrown, tan, turquoise, salmon, tomato... or numbers like (255, 120, 0).</p>
   <h4>Python cheat sheet</h4><table>
   ${row('print("hi")', "Show a message")}
   ${row("x = 5", "Store a value in a variable")}
@@ -478,6 +500,10 @@ function awardBadges(p) {
 }
 
 // ================================================================== LEVEL SCREEN
+function tbOpen(lvl) {
+  try { const v = localStorage.getItem("cq.toolbox"); if (v) return v === "open"; } catch (e) {}
+  return lvl.free ? false : lvl.world <= 6;
+}
 function toolsFor(lvl) {
   const w = lvl.free ? 6 : lvl.world;
   const mode = lvl.mode, t = [];
@@ -493,7 +519,12 @@ function toolsFor(lvl) {
   if (w >= 3) t.push("for i in range(3):", "while :");
   if (w >= 4) t.push("def name():", "return ");
   if (w >= 5) t.push("[]", ".append()", "len()");
-  if (mode === "game" || mode === "auto") t.push("def update():", "global x", 'clear("sky")', 'draw_rect(0, 200, 320, 40, "green")', 'draw_circle(160, 60, 20, "yellow")', 'draw_text("Hi", 10, 10)', "draw_hero(x, 180)", "draw_coin(x, y)", 'key_down("left")', "touching(x, y, x2, y2)");
+  if (mode === "game" || mode === "auto") {
+    t.push("def draw():", "def update():", 'screen.fill("skyblue")', 'screen.draw.text("Score", (10, 10))', 'Actor("hero", (320, 240))', "hero.draw()", "keyboard.left", "hero.colliderect(coin)", 'screen.draw.filled_rect(Rect(0, 440, 640, 40), "forestgreen")', 'screen.draw.filled_circle((320, 240), 20, "gold")', "sounds.coin.play()", "global score");
+    if (w >= 6 && (lvl.free || LEVEL_INDEX[lvl.id] >= LEVEL_INDEX["pz-keydown"])) t.push("def on_key_down(key):", "key == keys.SPACE");
+    if (w >= 7 && (lvl.free || lvl.world >= 7)) t.push("class Name:", "def __init__(self):", "self.");
+    if (lvl.free || lvl.world >= 9) t.push("import math", "math.cos()", "math.sin()");
+  }
   if (mode === "console" && w >= 4) t.push("str()");
   return t;
 }
@@ -554,7 +585,7 @@ function makeEditor(host, value, opts = {}) {
 function freeLevel(p) {
   return { id: "free", world: 0, title: "Free Build", type: "code", mode: "auto", free: true,
     story: "Your sandbox. No goals, no checker. Build anything!",
-    learn: `<p>If your code has <code>def update():</code>, it runs as a <b>game</b> (use the arrow keys!). Otherwise Pixel acts out your commands on the grid.</p><p>Open the 📖 Commands book for every command you can use.</p>`,
+    learn: `<p>If your code has <code>def draw():</code> or <code>def update():</code>, it runs as a real <b>Pygame Zero game</b> (and you can download it!). Otherwise Pixel acts out your commands on the grid.</p><p>Open the 📖 Commands book for every command you can use.</p>`,
     task: "Make something awesome. Your code saves automatically.",
     setup: "_level(hero=(1,6))",
     starter: p.freeCode || `# Free Build: try anything!\nfor i in range(6):\n    paint("purple")\n    move_right(1)\nsay("I made this!")\n`,
@@ -599,10 +630,11 @@ function renderLevel() {
             ${isPredict ? `<span class="note">Read the code. What will it print?</span>` : `<button class="btn go" id="lv-run">▶ RUN</button>`}
             <button class="btn small hidden" id="lv-stop">■ Stop</button>
             <span class="spacer"></span>
+            ${lvl.mode === "game" || lvl.free ? `<button class="btn small" id="lv-dl" title="Download this game to play on your computer">💾 Download game</button>` : ""}
             ${isPredict ? "" : `<button class="btn small" id="lv-reset" title="Start over with the original code">↺ Reset code</button>`}
           </div>
           <div id="editor"></div>
-          ${isPredict ? "" : `<div class="toolbox"><span class="tb-label">🧰 Toolbox <span class="note">click to add</span></span>${toolsFor(lvl).map((t) => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
+          ${isPredict ? "" : `<div class="toolbox ${tbOpen(lvl) ? "" : "closed"}"><button class="tb-label" id="tb-toggle">🧰 Toolbox <span class="note">${tbOpen(lvl) ? "click to add ▾" : "show ▸"}</span></button>${toolsFor(lvl).map((t) => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
           ${isPredict ? `<div class="choices" id="choices">${lvl.choices.map((c, i) => `<button class="choice" data-i="${i}">${esc(c)}</button>`).join("")}</div>` : ""}
         </div>
         <div class="stage-card">
@@ -652,22 +684,54 @@ class LevelCtl {
     $$("#speed button").forEach((b) => { b.classList.toggle("primary", +b.dataset.s === this.speed); b.onclick = () => { this.speed = +b.dataset.s; localStorage.setItem("cq.speed", this.speed); $$("#speed button").forEach((x) => x.classList.toggle("primary", x === b)); }; });
     $$("#choices .choice").forEach((b) => (b.onclick = () => this.answer(+b.dataset.i, b)));
     $$(".toolbox .chip").forEach((b) => (b.onclick = () => { Sound.click(); this.ed.insert(b.dataset.t); }));
+    if ($("#tb-toggle")) $("#tb-toggle").onclick = () => {
+      const tb = $(".toolbox"), open = tb.classList.toggle("closed") === false;
+      $("#tb-toggle .note").textContent = open ? "click to add ▾" : "show ▸";
+      try { localStorage.setItem("cq.toolbox", open ? "open" : "closed"); } catch (e) {}
+      this.ed.refresh();
+    };
     bindMute();
+    if ($("#lv-dl")) $("#lv-dl").onclick = () => this.download();
     if ($("#wu-skip")) $("#wu-skip").onclick = (e) => { e.preventDefault(); this.startMission(); };
     if ($("#wu-again")) $("#wu-again").onclick = (e) => { e.preventDefault(); this.startWarmup(); };
     this.showPhase();
     const sw = $("#stage-wrap");
     this.kd = (e) => {
       if (!this.gameOn || document.activeElement !== sw) return;
-      const k = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "space" }[e.key];
-      if (k) { e.preventDefault(); if (e.type === "keydown") this.keys.add(k); else this.keys.delete(k); }
+      const named = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "space", Enter: "return", Escape: "escape", Shift: "lshift" };
+      const k = named[e.key] || (/^[a-z0-9]$/i.test(e.key) ? e.key.toLowerCase() : null);
+      if (!k) return;
+      e.preventDefault();
+      if (e.type === "keydown") { if (!e.repeat) this.pressed.push(k); this.keys.add(k); } else this.keys.delete(k);
     };
+    this.pressed = []; this.clicks = [];
+    $("#stage").addEventListener("mousedown", (e) => {
+      if (!this.gameOn) return;
+      const c = e.target, b = c.getBoundingClientRect();
+      this.clicks.push([Math.round((e.clientX - b.left) * c.width / b.width), Math.round((e.clientY - b.top) * c.height / b.height)]);
+    });
     addEventListener("keydown", this.kd); addEventListener("keyup", this.kd);
     sw.addEventListener("blur", () => this.keys.clear());
     sw.addEventListener("mousedown", () => sw.focus());
     this.loop();
     this.onPyStatus(py.status);
     if (st && st.done && lvl.type !== "predict") this.feedback("info", `✅ You already beat this level with ${starsStr(st.stars)}. Replay it to practice or get more stars!`);
+  }
+  async download() {
+    const code = this.ed.get();
+    if (this.mode(code) !== "game") return toast("Download works for Pygame Zero games (code with def draw():).");
+    const title = this.lvl.free ? "My Code Quest game" : this.lvl.title;
+    const blob = await CQAssets.exportGame(code, title);
+    const name = (this.lvl.free ? "my-game" : this.lvl.id) + ".zip";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    modal(`<h2>💾 Play it on your computer!</h2>
+      <div style="text-align:left;line-height:1.7;font-size:16px">Your game downloaded as <b>${esc(name)}</b>. It has your code (<code>game.py</code>) plus the <code>images</code> and <code>sounds</code> folders.<br><br>
+      1. Unzip it (right-click → <b>Extract Here</b>).<br>
+      2. Right-click inside the folder → <b>Open in Terminal</b>.<br>
+      3. Type <code>pgzrun game.py</code> and press Enter.<br><br>
+      <span class="note">Your computer needs Pygame Zero installed once. A grown-up can check the setup steps in the parent view.</span></div>
+      <div class="modal-actions"><button class="btn primary" onclick="document.getElementById('modal-root').innerHTML=''">Got it!</button></div>`);
   }
   showPhase() {
     const w = this.phase === "warmup";
@@ -706,21 +770,28 @@ class LevelCtl {
     if (s === "ready") { ov.classList.add("hidden"); if (run) run.disabled = false; if (!this.shownInitial) this.showInitial(); }
     else { ov.classList.remove("hidden"); ov.textContent = s === "error" ? "⚠️ Python couldn't load. Check the internet and refresh." : "🐍 Warming up Python…"; if (run) run.disabled = true; this.view = { kind: "idle", msg: "" }; }
   }
-  mode(code) { return this.lvl.mode === "auto" ? (/^\s*def\s+update\s*\(/m.test(code) ? "game" : "grid") : this.lvl.mode; }
+  mode(code) { return this.lvl.mode === "auto" ? (/^\s*def\s+(update|draw)\s*\(/m.test(code) ? "game" : "grid") : this.lvl.mode; }
+  sizeCanvas(w, h) {
+    const c = $("#stage");
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    c.style.aspectRatio = `${w} / ${h}`;
+    c.style.imageRendering = w > 400 ? "auto" : "pixelated";
+  }
   async showInitial() {
     this.shownInitial = true;
     const m = this.mode(this.ed.get());
     if (m === "grid") {
+      this.sizeCanvas(320, 240);
       try { const r = await py.run({ code: "", setup: this.lvl.setup || "", mode: "grid" }); if (r.frames && r.frames[0]) this.view = { kind: "grid", f: r.frames[0], pos: r.frames[0].h }; } catch (e) {}
-    } else if (m === "game") this.view = { kind: "idle", msg: "Press ▶ RUN to start your game" };
+    } else if (m === "game") { this.sizeCanvas(640, 480); this.view = { kind: "idle", msg: "Press ▶ RUN to start your game" }; }
   }
   loop() {
     if (!this.alive) return;
     const v = this.view, hc = colorHex(this.p.color);
     if (this.lvl.mode !== "console") {
       if (v.kind === "grid") StageView.renderGrid(this.ctx, v.f, v.pos, { heroColor: hc });
-      else if (v.kind === "game") StageView.renderGame(this.ctx, v.cmds, { heroColor: hc });
-      else StageView.renderIdle(this.ctx, v.msg || "");
+      else if (v.kind === "idle") StageView.renderIdle(this.ctx, v.msg || "");
+      // "pgz" frames are drawn once when they arrive (the screen keeps what was drawn, like real Pygame Zero)
     }
     requestAnimationFrame(() => this.loop());
   }
@@ -777,7 +848,7 @@ class LevelCtl {
     if (this.lvl.free) { this.p.freeRuns = (this.p.freeRuns || 0) + 1; const nb = awardBadges(this.p); save(); if (nb.length) toast(`🏅 New badge: ${nb[0].name}!`); }
     else if (this.phase !== "warmup") { this.st.attempts++; save(); }
     if (res.out) this.print(esc(res.out.replace(/\n$/, "")));
-    if (mode === "grid" && res.frames && res.frames.length) await this.play(res.frames);
+    if (mode === "grid" && res.frames && res.frames.length) { this.sizeCanvas(320, 240); await this.play(res.frames); }
     if (!this.alive) return;
     if (res.error) {
       this.print(`🐞 ${esc(res.error)}`, "err");
@@ -792,8 +863,8 @@ class LevelCtl {
       return;
     }
     if (!res.out && mode === "console") this.print(`<span class="muted">(nothing was printed)</span>`);
-    if (mode === "game" && res.hasUpdate) this.startGame();
-    else if (mode === "game" && this.lvl.free) this.print(`<span class="muted">Tip: add def update(): to make a game.</span>`);
+    if (mode === "game" && res.hasUpdate) this.startGame(res.size);
+    else if (mode === "game" && this.lvl.free) this.print(`<span class="muted">Tip: add def draw(): to make a game.</span>`);
     if (this.lvl.free) return;
     if (this.phase === "warmup") {
       this.feedback("good", `🧪 ${res.error ? "Errors are part of experimenting! " : "Nice! "}Try changing it again, or… <button class="btn primary small" id="wu-go" style="margin-left:auto">Start the mission ▶</button>`);
@@ -833,23 +904,30 @@ class LevelCtl {
       requestAnimationFrame(step);
     });
   }
-  async startGame() {
-    this.gameOn = true; this.keys.clear();
+  async startGame(size) {
+    this.gameOn = true; this.keys.clear(); this.pressed = []; this.clicks = [];
+    const [w, h] = size || [800, 600];
+    this.sizeCanvas(w, h);
+    this.view = { kind: "pgz" };
+    this.ctx.fillStyle = "#000"; this.ctx.fillRect(0, 0, w, h);
     $("#lv-stop").classList.remove("hidden");
     const sw = $("#stage-wrap"); sw.focus();
-    this.print(`<span class="ok">🎮 Game running! Click the screen and use the arrow keys.</span>`);
-    let lines = 0;
+    this.print(`<span class="ok">🎮 Game running! Click the screen, then use the keys.</span>`);
+    let lines = 0, last = performance.now();
     while (this.gameOn && this.alive) {
-      const t0 = performance.now();
+      const pressed = this.pressed.splice(0), clicks = this.clicks.splice(0);
       let r;
-      try { r = await py.frame([...this.keys]); }
-      catch (e) { this.print(`🐞 ${e.timeout ? "update() took too long. Is there a loop inside it that never ends?" : "The game stopped."}`, "err"); break; }
+      try { r = await py.frame([...this.keys], pressed, clicks); }
+      catch (e) { this.print(`🐞 ${e.timeout ? "update() or draw() took too long. Is there a loop inside that never ends?" : "The game stopped."}`, "err"); break; }
       if (!this.gameOn || !this.alive) break;
-      this.view = { kind: "game", cmds: r.cmds };
+      if (r.size && (r.size[0] !== this.ctx.canvas.width || r.size[1] !== this.ctx.canvas.height)) this.sizeCanvas(r.size[0], r.size[1]);
+      StageView.renderPgz(this.ctx, r.cmds);
+      (r.sounds || []).forEach((n) => CQAssets.play(n, Sound.muted));
       if (r.out && lines < 300) { this.print(esc(r.out.replace(/\n$/, ""))); lines += r.out.split("\n").length; }
-      if (r.error) { this.print(`🐞 ${esc(r.error)}`, "err"); const m = /^Line (\d+):/.exec(r.error); if (m) this.ed.mark(+m[1]); break; }
-      const wait = 33 - (performance.now() - t0);
-      if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+      if (r.error) { this.print(`🐞 ${esc(r.error)}`, "err"); Sound.error(); const m = /^Line (\d+):/.exec(r.error); if (m) this.ed.mark(+m[1]); break; }
+      const now = performance.now(), wait = 1000 / 60 - (now - last);
+      if (wait > 1) await new Promise((res) => setTimeout(res, wait));
+      last = performance.now();
     }
     this.stopGame();
   }
@@ -964,6 +1042,14 @@ function renderParent() {
     <div class="pcard">
       <p class="note">Progress is saved in <b>this browser on this computer</b>. Clearing the browser's history/data would erase it, so download a backup now and then (it's a small file).</p>
       <div class="row"><button class="btn" id="bk-dl">⬇️ Download backup</button><label class="btn">⬆️ Restore from backup<input type="file" id="bk-up" accept=".json" class="hidden"></label><button class="btn" id="pin-change">🔑 Change PIN</button></div>
+    </div>
+    <h2>💻 Playing their games on the computer</h2>
+    <div class="pcard note" style="font-size:15px">
+      <p>From World 6 on, every game is real Python with Pygame Zero. The <b>💾 Download game</b> button saves a zip they can play outside the browser. The computer needs Pygame Zero installed once. On Zorin / Ubuntu, open Terminal and run:</p>
+      <pre>sudo apt update
+sudo apt install python3-pip idle3
+pip install --user --break-system-packages pgzero</pre>
+      <p>Log out and back in once. Then, in an unzipped game folder: right-click → Open in Terminal → <code>pgzrun game.py</code></p>
     </div>
     <h2>❓ How Code Quest works</h2>
     <div class="pcard note" style="font-size:15px">

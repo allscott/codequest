@@ -21,8 +21,17 @@ window.CQ_WORLDS = [
     parent: "Lists and dictionaries: storing lots of information together, like an inventory of items, a scoreboard, or a player's stats.",
     skill: "Lists & data" },
   { n: 6, name: "Game Builder Galaxy", icon: "🎮", color: "#ff4d4d",
-    parent: "Putting it all together to build real games: drawing on the screen, moving with arrow keys, jumping, collisions, scoring and game over. The final boss is building a whole game from scratch.",
-    skill: "Building games" },
+    parent: "Building real games with Pygame Zero, the same game library used by real coders and the DK book: pictures (actors), the game loop, arrow keys, jumping, collisions and shooting. Everything from here on also runs on the ThinkPad with the Download button.",
+    skill: "Real games (Pygame Zero)" },
+  { n: 7, name: "Object Outpost", icon: "🧱", color: "#1ec8b8",
+    parent: "Classes and objects: the way real games organize players, enemies and bullets. One 'blueprint' (class) makes as many things (objects) as you want, each with its own position, speed and health.",
+    skill: "Objects & classes" },
+  { n: 8, name: "Pro Studio", icon: "🕹️", color: "#ff7ac6",
+    parent: "Advanced 2D game techniques: title and game-over screens, platforms, levels designed as text maps, walls, animation, enemy AI, timers, a scrolling camera and particle effects. The boss is designing and building a complete game from scratch.",
+    skill: "Advanced 2D games" },
+  { n: 9, name: "3D Dimension", icon: "🧊", color: "#ffc83d",
+    parent: "How 3D graphics actually work, built from scratch: angles with sine and cosine, perspective (far things look smaller), a spinning 3D cube, and a raycaster, the technique behind the first 3D shooter games. The final boss is a first-person 3D maze game.",
+    skill: "3D graphics" },
 ];
 
 window.CQ_LEVELS = [
@@ -1112,251 +1121,1108 @@ def check():
 `,
   hints: ["for step in path:", 'if step == "right": move_right(1), then elif for the other 3 directions.', 'for step in path:\n    if step == "right":\n        move_right(1)\n    elif step == "left":\n        move_left(1)\n    elif step == "up":\n        move_up(1)\n    elif step == "down":\n        move_down(1)'],
 },
-// ======================================================================= WORLD 6: GAME BUILDER GALAXY
+);
+window.CQ_LEVELS.push(
+// ======================================================================= WORLD 6: GAME BUILDER GALAXY (Pygame Zero)
 {
-  id: "pixels", world: 6, title: "Pixels, Not Squares", type: "code", mode: "game",
-  story: "Welcome to Game Builder Galaxy! The grid is gone. Now you place things on a 320 × 240 pixel screen, just like MakeCode Arcade.",
-  learn: `<p><b>x</b> goes left → right (0 to 320). <b>y</b> goes top → bottom (0 to 240). <code>(0, 0)</code> is the top-left corner.</p>
-<p>The code inside <code>def update():</code> draws the screen.</p>`,
-  bridge: { blocks: [{ c: "move", t: "set mySprite position to x 80 y 60" }], py: "draw_hero(80, 60)" },
-  warmup: { text: "Press RUN. Then change the hero's numbers to <code>draw_hero(250, 30)</code>. Which way did it move?", code: 'def update():\n    clear("navy")\n    draw_hero(80, 60)\n' },
-  task: `Draw a coin in all 4 corners of the screen. A coin is 12 pixels wide, so the right side is x = 308 and the bottom is y = 228.`,
-  starter: `def update():\n    clear("navy")\n    draw_coin(0, 0)\n`,
+  id: "pz-hello", world: 6, title: "Real Game Code", type: "code", mode: "game",
+  story: "From here on you write REAL Pygame Zero, the same game library pros and the DK book use. Every game you make can be downloaded and played on your own computer!",
+  learn: `<p><code>WIDTH</code> and <code>HEIGHT</code> set the window size. Pygame Zero calls your <code>draw()</code> function to paint the screen.</p>
+<p><code>screen.draw.text("Hi", (x, y), fontsize=40)</code> writes text. <code>center=(320, 240)</code> puts it in the middle.</p>`,
+  bridge: { blocks: [{ c: "event", t: "on start", kids: [{ c: "var", t: "set background color to sky blue" }] }], py: 'def draw():\n    screen.fill("skyblue")' },
+  warmup: { text: "Press RUN. Then change <code>\"skyblue\"</code> to <code>\"navy\"</code> and the <code>60</code> to <code>120</code>.", code: 'WIDTH = 640\nHEIGHT = 480\n\ndef draw():\n    screen.fill("skyblue")\n    screen.draw.text("Hello!", (20, 20), fontsize=60)\n' },
+  task: `Make a title screen: fill the screen with a color, draw your game's name with <code>fontsize=60</code>, and the words <code>Press SPACE</code> lower down.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\n\ndef draw():\n    \n`,
   check: `
 def check():
-    if not callable(ns.get("update")):
-        return False, "Keep def update():"
-    frames, err = sim(r, 2)
-    if err:
-        return False, err
-    coins = [(c[1], c[2]) for c in frames[-1] if c[0] == "coin"]
-    corners = {"top-left": (0, 0), "top-right": (308, 0), "bottom-left": (0, 228), "bottom-right": (308, 228)}
-    missing = [n for n, (cx, cy) in corners.items() if not any(abs(x - cx) <= 12 and abs(y - cy) <= 12 for x, y in coins)]
+    if not callable(ns.get("draw")):
+        return False, "You need def draw():"
+    f, err = sim(r, 1)
+    if err: return False, err
+    cmds = f[-1]
+    if not count(cmds, "fill"):
+        return False, 'Fill the screen first: screen.fill("navy")'
+    t = [c for c in cmds if c[0] == "text"]
+    if not any(c[5] >= 50 for c in t):
+        return False, "Draw your game's name big: screen.draw.text(\\"MY GAME\\", (20, 20), fontsize=60)"
+    if not any("press space" in c[1].lower() for c in t):
+        return False, "Add the words Press SPACE lower down."
+    return True, "A real Pygame Zero title screen! This exact code runs on your ThinkPad. 🎮"
+`,
+  hints: ['First line inside draw: screen.fill("navy")', 'screen.draw.text("SPACE DUCKS", (20, 20), fontsize=60)', '    screen.fill("navy")\n    screen.draw.text("SPACE DUCKS", (20, 20), fontsize=60)\n    screen.draw.text("Press SPACE", center=(320, 400), fontsize=40)'],
+},
+{
+  id: "pz-shapes", world: 6, title: "Paint the Scene", type: "code", mode: "game",
+  story: "Every game needs a world. Paint one with shapes!",
+  learn: `<p><code>Rect(x, y, width, height)</code> is a rectangle. x and y are its top-left corner.</p>
+<pre>screen.draw.filled_rect(Rect(0, 400, 640, 80), "forestgreen")
+screen.draw.filled_circle((540, 90), 50, "gold")   # center, radius</pre>`,
+  task: `Paint: sky, green ground (filled_rect), a sun (filled_circle), and a cloud made of at least 3 <code>"white"</code> circles.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\n\ndef draw():\n    screen.fill("skyblue")\n    \n`,
+  check: `
+def check():
+    f, err = sim(r, 1)
+    if err: return False, err
+    cmds = f[-1]
+    if not count(cmds, "frect"):
+        return False, 'Add ground: screen.draw.filled_rect(Rect(0, 400, 640, 80), "forestgreen")'
+    circles = [c for c in cmds if c[0] == "fcircle"]
+    whites = [c for c in circles if c[4] == "rgb(255,255,255)"]
+    if len(circles) - len(whites) < 1:
+        return False, 'Add a sun: screen.draw.filled_circle((540, 90), 50, "gold")'
+    if len(whites) < 3:
+        return False, f"Your cloud has {len(whites)} white circle(s). Overlap at least 3 to make a fluffy cloud."
+    return True, "Beautiful world! 🌤️"
+`,
+  hints: ["Each shape is one line inside draw().", 'A cloud = 3 white circles next to each other: (150, 100), (180, 90), (210, 100)', '    screen.draw.filled_rect(Rect(0, 400, 640, 80), "forestgreen")\n    screen.draw.filled_circle((540, 90), 50, "gold")\n    screen.draw.filled_circle((150, 100), 30, "white")\n    screen.draw.filled_circle((185, 90), 35, "white")\n    screen.draw.filled_circle((220, 100), 30, "white")'],
+},
+{
+  id: "pz-actor", world: 6, title: "Actors", type: "code", mode: "game",
+  story: "Time for sprites! In Pygame Zero they're called Actors.",
+  learn: `<p>An <b>Actor</b> is a picture with a position. Make it at the top, draw it in <code>draw()</code>. The position is the actor's <b>center</b>.</p>
+<p>Pictures you can use: hero, coin, gem, heart, slime, bat, rock, ship, alien, laser, star, block, flag, door, spike (open 📖 Commands for all).</p>`,
+  bridge: { blocks: [{ c: "var", t: "set mySprite to sprite [hero] of kind Player" }, { c: "move", t: "set mySprite position to x 80 y 60" }], py: 'hero = Actor("hero", (80, 60))' },
+  warmup: { text: "Run it. Change <code>(320, 240)</code> to <code>(50, 50)</code>. Then try <code>Actor(\"slime\", ...)</code>!", code: 'WIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (320, 240))\n\ndef draw():\n    screen.fill("navy")\n    hero.draw()\n' },
+  task: `Put a coin in each corner of the screen, and the hero in the middle. A coin is 24 × 24, so its center sits 12 pixels in from the edges: <code>(12, 12)</code>, <code>(628, 12)</code>...`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (320, 240))\ncoin1 = Actor("coin", (12, 12))\n\ndef draw():\n    screen.fill("navy")\n    hero.draw()\n    coin1.draw()\n`,
+  check: `
+def check():
+    f, err = sim(r, 1)
+    if err: return False, err
+    coins = imgs(f[-1], "coin")
+    corners = {"top-left": (12, 12), "top-right": (628, 12), "bottom-left": (12, 468), "bottom-right": (628, 468)}
+    missing = [n for n, (cx, cy) in corners.items() if not any(abs(x - cx) <= 14 and abs(y - cy) <= 14 for x, y in coins)]
     if missing:
-        return False, "Still need a coin in the " + ", ".join(missing) + " corner."
-    return True, "All 4 corners! You know your x and y now. 🎯"
+        return False, "Still need a coin in the " + ", ".join(missing) + " corner. (Remember to draw each one!)"
+    if not any(abs(x - 320) < 40 and abs(y - 240) < 40 for x, y in imgs(f[-1], "hero")):
+        return False, "Keep the hero in the middle."
+    return True, "Nailed every corner! You know x and y now. 🎯"
 `,
-  hints: ["Top-right: big x, small y.", "Bottom-left: small x, big y.", "    draw_coin(308, 0)\n    draw_coin(0, 228)\n    draw_coin(308, 228)"],
+  hints: ["Make coin2, coin3, coin4 the same way as coin1, then draw each one.", "Right side x = 628. Bottom y = 468.", 'coin2 = Actor("coin", (628, 12))\ncoin3 = Actor("coin", (12, 468))\ncoin4 = Actor("coin", (628, 468))\n(and coin2.draw(), coin3.draw(), coin4.draw() inside draw)'],
 },
 {
-  id: "paint-screen", world: 6, title: "Paint the Screen", type: "code", mode: "game",
-  story: "Build your first game scene: sky, ground, sun and a title.",
-  learn: `<pre>clear("sky")                          # fill
-draw_rect(0, 200, 320, 40, "green")   # x, y, width, height
-draw_circle(260, 50, 25, "yellow")    # x, y, radius
-draw_text("Hi!", 10, 10, "white")     # text, x, y</pre>`,
-  task: `In update(): clear the screen, draw ground with draw_rect, a sun or moon with draw_circle, and your game's title with draw_text.`,
-  starter: `def update():\n    clear("navy")\n    \n`,
+  id: "pz-update", world: 6, title: "The Game Loop", type: "code", mode: "game",
+  story: "Games are alive because of the game loop. Pygame Zero runs update() then draw(), 60 times every second!",
+  learn: `<p>Change things in <code>update()</code>. Show them in <code>draw()</code>.</p>
+<p>Actors know their edges: <code>hero.left</code>, <code>hero.right</code>, <code>hero.top</code>, <code>hero.bottom</code>.</p>`,
+  bridge: { blocks: [{ c: "event", t: "on game update", kids: [{ c: "move", t: "change mySprite x by 2" }] }], py: "def update():\n    hero.x += 2" },
+  warmup: { text: "Run it and watch Pixel walk. Change <code>2</code> to <code>8</code>. Zoom!", code: 'WIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (100, 240))\n\ndef update():\n    hero.x += 2\n\ndef draw():\n    screen.fill("navy")\n    hero.draw()\n' },
+  task: `Pixel walks right forever. When <code>hero.left</code> goes past <code>WIDTH</code>, send Pixel back to the left side by setting <code>hero.right = 0</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (100, 400))\n\ndef update():\n    hero.x += 3\n\ndef draw():\n    screen.fill("skyblue")\n    hero.draw()\n`,
   check: `
 def check():
-    frames, err = sim(r, 3)
-    if err:
-        return False, err
-    kinds = set(c[0] for c in frames[-1])
-    need = {"clear": "clear()", "rect": "draw_rect()", "circle": "draw_circle()", "text": "draw_text()"}
-    missing = [v for k, v in need.items() if k not in kinds]
-    if missing:
-        return False, "Still need: " + ", ".join(missing)
-    return True, "Your first game scene! 🎨"
-`,
-  hints: ["Each draw is its own indented line inside update().", 'draw_rect(0, 200, 320, 40, "green")', 'def update():\n    clear("navy")\n    draw_rect(0, 200, 320, 40, "green")\n    draw_circle(260, 50, 20, "white")\n    draw_text("My Game", 10, 10)'],
-},
-{
-  id: "game-loop", world: 6, title: "The Game Loop", type: "code", mode: "game",
-  story: "Games run in a loop: update() runs 30 times every second, forever. Let's count it!",
-  learn: `<p>A variable made <b>outside</b> update() needs <code>global</code> inside it so update() can change it.</p>
-<p>To show a number in text, use <code>str()</code>: <code>"Time: " + str(frames)</code></p>`,
-  bridge: { blocks: [{ c: "event", t: "on game update", kids: [{ c: "var", t: "change frames by 1" }] }], py: "def update():\n    global frames\n    frames = frames + 1" },
-  warmup: { text: "Run it and watch the number fly! Then change <code>+ 1</code> to <code>+ 10</code>.", code: 'frames = 0\n\ndef update():\n    global frames\n    frames = frames + 1\n    clear("navy")\n    draw_text(str(frames), 140, 110, "white", 24)\n' },
-  task: `Add 1 to <code>frames</code> every update, and draw the text <code>Time: </code> plus the number.`,
-  starter: `frames = 0\n\ndef update():\n    global frames\n    clear("navy")\n`,
-  check: `
-def check():
-    frames_, err = sim(r, 10)
-    if err:
-        return False, err
-    if ns.get("frames") != 10:
-        return False, f"After 10 updates, frames should be 10, but it's {ns.get('frames')}. Add frames = frames + 1"
-    texts = [c[1] for c in frames_[-1] if c[0] == "text"]
-    if not any("time" in t.lower() and "10" in t for t in texts):
-        return False, 'Draw the time: draw_text("Time: " + str(frames), 10, 10)'
-    return True, "Tick, tick, tick! That's the heartbeat of every game. ⏱️"
-`,
-  hints: ["frames = frames + 1 inside update()", 'draw_text("Time: " + str(frames), 10, 10)', 'def update():\n    global frames\n    frames = frames + 1\n    clear("navy")\n    draw_text("Time: " + str(frames), 10, 10)'],
-},
-{
-  id: "alive", world: 6, title: "It's Alive!", type: "code", mode: "game",
-  story: "Make Pixel walk across the screen on their own, and wrap around at the edge.",
-  learn: `<p>To move something, change its position a little every frame.</p>`,
-  bridge: { blocks: [{ c: "event", t: "on game update", kids: [{ c: "var", t: "change x by 2" }] }], py: "def update():\n    global x\n    x = x + 2" },
-  task: `Pixel already walks right. When <code>x</code> goes past 320, send it back to 0.`,
-  starter: `x = 0\n\ndef update():\n    global x\n    x = x + 2\n    clear("sky")\n    draw_hero(x, 180)\n`,
-  check: `
-def check():
-    frames, err = sim(r, 200)
-    if err:
-        return False, err
-    xs = [c[1] for f in frames for c in f if c[0] == "hero"]
-    if len(xs) < 150:
-        return False, "Draw the hero every frame with draw_hero()."
-    if max(xs) > 340:
-        return False, "Pixel walked off the screen and never came back! Add: if x > 320: x = 0"
-    if min(xs[100:]) > 50:
+    f, err = sim(r, 400)
+    if err: return False, err
+    xs = [imgs(c, "hero")[0][0] for c in f if imgs(c, "hero")]
+    if len(xs) < 300:
+        return False, "Keep drawing the hero in draw()."
+    if max(xs) > 700:
+        return False, "Pixel walked off screen and never came back! In update(): if hero.left > WIDTH: hero.right = 0"
+    if not any(xs[i + 1] < xs[i] for i in range(len(xs) - 1)):
         return False, "Pixel should wrap back to the left side."
-    return True, "Pixel walks forever! Moving = changing a variable every frame."
+    return True, "Pixel walks forever! update() changes, draw() shows. That's every game ever."
 `,
-  hints: ["Add an if inside update(), after x changes.", "if x > 320:", "    if x > 320:\n        x = 0"],
+  hints: ["Add an if inside update().", "if hero.left > WIDTH:", "    if hero.left > WIDTH:\n        hero.right = 0"],
 },
 {
-  id: "controls", world: 6, title: "Controls", type: "code", mode: "game",
-  story: "Now the player is in charge. Move Pixel with the arrow keys!",
-  learn: `<p><code>key_down("left")</code> is True while the left arrow is held. Also "right", "up", "down", "space".</p>
+  id: "pz-keys", world: 6, title: "Controls", type: "code", mode: "game",
+  story: "Put the player in charge!",
+  learn: `<p><code>keyboard.left</code> is True while the left arrow is held. Also <code>keyboard.right</code>, <code>.up</code>, <code>.down</code>, <code>.space</code>, and letters like <code>keyboard.a</code>.</p>
 <p>Click the game screen first, then use the arrows.</p>`,
-  bridge: { blocks: [{ c: "event", t: "on game update", kids: [{ c: "logic", t: "if is left button pressed then", kids: [{ c: "var", t: "change x by -4" }] }] }], py: 'def update():\n    global x\n    if key_down("left"):\n        x = x - 4' },
-  task: `Move Pixel left and right with the arrows (speed 4). Keep Pixel on screen: x stays between 0 and 304.`,
-  starter: `x = 150\n\ndef update():\n    global x\n    \n    clear("sky")\n    draw_rect(0, 196, 320, 44, "green")\n    draw_hero(x, 180)\n`,
+  bridge: { blocks: [{ c: "event", t: "on game update", kids: [{ c: "logic", t: "if is left button pressed then", kids: [{ c: "move", t: "change mySprite x by -5" }] }] }], py: "def update():\n    if keyboard.left:\n        hero.x -= 5" },
+  task: `Move left and right with the arrows (speed 5). Keep Pixel on screen: if <code>hero.left &lt; 0</code>, set <code>hero.left = 0</code>. Same for the right side with <code>WIDTH</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (320, 400))\n\ndef update():\n    pass   # arrow keys go here\n\ndef draw():\n    screen.fill("skyblue")\n    hero.draw()\n`,
   check: `
 def check():
     def hx(cmds):
-        h = [c for c in cmds if c[0] == "hero"]
-        return h[-1][1] if h else None
+        h = imgs(cmds, "hero")
+        return h[0][0] if h else None
     f, err = sim(r, 10, lambda i: ["right"])
     if err: return False, err
-    if hx(f[0]) is None: return False, "Keep draw_hero(x, 180) in update()."
+    if hx(f[0]) is None: return False, "Keep hero.draw() in draw()."
     if not hx(f[-1]) > hx(f[0]): return False, "Holding right should move Pixel right."
-    f2, err = sim(r, 10, lambda i: ["left"])
+    if abs((hx(f[-1]) - hx(f[0])) / 9 - 5) > 0.01: return False, "Use a speed of 5."
+    f, err = sim(r, 10, lambda i: ["left"])
     if err: return False, err
-    if not hx(f2[-1]) < hx(f2[0]): return False, "Holding left should move Pixel left."
-    f3, err = sim(r, 200, lambda i: ["left"])
-    if err: return False, err
-    if hx(f3[-1]) < 0: return False, "Pixel went off the left edge! Add: if x < 0: x = 0"
-    f4, err = sim(r, 300, lambda i: ["right"])
-    if err: return False, err
-    if hx(f4[-1]) > 304: return False, "Pixel went off the right edge! Add: if x > 304: x = 304"
-    if not any(abs(hx(f[i+1]) - hx(f[i])) == 4 for i in range(5)):
-        return False, "Use a speed of 4."
-    return True, "You built game controls! 🕹️ Click the screen and try the arrows."
+    if not hx(f[-1]) < hx(f[0]): return False, "Holding left should move Pixel left."
+    f, err = sim(r, 200, lambda i: ["left"])
+    if hx(f[-1]) < 16: return False, "Pixel went off the left edge! if hero.left < 0: hero.left = 0"
+    f, err = sim(r, 200, lambda i: ["right"])
+    if hx(f[-1]) > 624: return False, "Pixel went off the right edge! if hero.right > WIDTH: hero.right = WIDTH"
+    return True, "You built game controls! 🕹️ Click the screen and try them."
 `,
-  hints: ['if key_down("right"): x = x + 4 (same idea for left).', "After moving: if x < 0: x = 0 and if x > 304: x = 304", '    if key_down("right"):\n        x = x + 4\n    if key_down("left"):\n        x = x - 4\n    if x < 0:\n        x = 0\n    if x > 304:\n        x = 304'],
+  hints: ["if keyboard.right: hero.x += 5 (and the same idea for left)", "Then two more ifs for the edges.", "    if keyboard.left:\n        hero.x -= 5\n    if keyboard.right:\n        hero.x += 5\n    if hero.left < 0:\n        hero.left = 0\n    if hero.right > WIDTH:\n        hero.right = WIDTH"],
 },
 {
-  id: "jump", world: 6, title: "Jump!", type: "code", mode: "game",
-  story: "Platformers need jumping! Gravity is already built. You add the jump.",
-  learn: `<p><code>vy</code> is Pixel's up/down speed. Gravity adds 1 every frame (pulls down). A <b>negative</b> vy moves up.</p>
-<p>Only jump when Pixel is standing on the ground (<code>y == 180</code>), or Pixel could fly!</p>`,
-  task: `When the up arrow is pressed <b>and</b> Pixel is on the ground, set <code>vy = -10</code>.`,
-  starter: `y = 180\nvy = 0\n\ndef update():\n    global y, vy\n    # jump goes here!\n\n    vy = vy + 1      # gravity\n    y = y + vy\n    if y > 180:      # landed\n        y = 180\n        vy = 0\n    clear("sky")\n    draw_rect(0, 196, 320, 44, "green")\n    draw_hero(150, y)\n`,
+  id: "pz-jump", world: 6, title: "Jump!", type: "code", mode: "game",
+  story: "Platformers need jumping! Gravity is already built in. You add the jump.",
+  learn: `<p><code>vy</code> is Pixel's up/down speed. Gravity adds to it every frame. A <b>negative</b> vy moves up!</p>
+<p>Only jump when standing on the ground, or Pixel could fly. <code>sounds.jump.play()</code> plays a sound.</p>`,
+  task: `When the up arrow is pressed <b>and</b> <code>hero.bottom == GROUND</code>: set <code>vy = -12</code> and play the jump sound.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nGROUND = 440\nhero = Actor("hero", (320, 424))\nvy = 0\n\ndef update():\n    global vy\n    if keyboard.left:\n        hero.x -= 4\n    if keyboard.right:\n        hero.x += 4\n    # jump goes here!\n\n    vy = vy + 0.5          # gravity\n    hero.y = hero.y + vy\n    if hero.bottom > GROUND:   # landed\n        hero.bottom = GROUND\n        vy = 0\n\ndef draw():\n    screen.fill("skyblue")\n    screen.draw.filled_rect(Rect(0, GROUND, WIDTH, HEIGHT - GROUND), "forestgreen")\n    hero.draw()\n`,
   check: `
 def check():
-    def hy(cmds):
-        h = [c for c in cmds if c[0] == "hero"]
-        return h[-1][2] if h else None
+    def top(cmds):
+        h = [c for c in cmds if c[0] == "img" and c[1].startswith("hero")]
+        return h[0][3] if h else None
     f, err = sim(r, 10)
     if err: return False, err
-    if hy(f[-1]) != 180: return False, "Pixel should stay on the ground when nothing is pressed."
-    f, err = sim(r, 6, lambda i: ["up"])
+    if abs(top(f[-1]) - 408) > 1: return False, "Pixel should stand on the ground when nothing is pressed."
+    f, err = sim(r, 8, lambda i: ["up"])
     if err: return False, err
-    if min(hy(x) for x in f) > 165: return False, 'Pressing up should make Pixel jump: if key_down("up") and y == 180: vy = -10'
-    f, err = sim(r, 60, lambda i: ["up"] if i < 3 else [])
-    if hy(f[-1]) != 180: return False, "Pixel should land back on the ground."
-    ns["y"] = 120; ns["vy"] = 0
+    if min(top(c) for c in f) > 370: return False, "Pressing up should make Pixel jump: if keyboard.up and hero.bottom == GROUND: vy = -12"
+    f, err = sim(r, 120)
+    if abs(top(f[-1]) - 408) > 1: return False, "Pixel should land back on the ground."
+    ns["hero"].bottom = 300; ns["vy"] = 0
     f, err = sim(r, 2, lambda i: ["up"])
-    if hy(f[-1]) < 120: return False, "Pixel jumped in mid-air! Only jump when y == 180."
+    if top(f[-1]) < 268: return False, "Pixel jumped in mid-air! Only jump when hero.bottom == GROUND."
     return True, "Boing! 🦘 Gravity + jumping = platformer."
 `,
-  hints: ["You need two checks: the key AND the ground.", 'if key_down("up") and y == 180:', '    if key_down("up") and y == 180:\n        vy = -10'],
+  hints: ["Two checks joined with and: the key AND the ground.", "if keyboard.up and hero.bottom == GROUND:", "    if keyboard.up and hero.bottom == GROUND:\n        vy = -12\n        sounds.jump.play()"],
 },
 {
-  id: "coin-catcher", world: 6, title: "Coin Catcher", type: "code", mode: "game",
-  story: "Coins fall from the sky. Catch them to score!",
-  learn: `<p><code>touching(x1, y1, x2, y2)</code> is True when two things are close. That's <b>collision detection</b>.</p>
-<p><code>random.randint(0, 300)</code> picks a random number (needs <code>import random</code> at the top).</p>`,
-  bridge: { blocks: [{ c: "event", t: "on sprite overlaps coin", kids: [{ c: "var", t: "change score by 1" }] }], py: "if touching(x, 180, coin_x, coin_y):\n    score = score + 1" },
-  task: `When Pixel touches the coin: add 1 to <code>score</code>, and send the coin back to the top (<code>coin_y = 0</code>) at a random x. Show the score on screen.`,
-  starter: `import random\n\nx = 150\ncoin_x = 100\ncoin_y = 0\nscore = 0\n\ndef update():\n    global x, coin_x, coin_y, score\n    if key_down("left"):\n        x = x - 4\n    if key_down("right"):\n        x = x + 4\n    coin_y = coin_y + 3\n    if coin_y > 240:\n        coin_y = 0\n        coin_x = random.randint(0, 300)\n\n    # check if Pixel touches the coin here!\n\n    clear("sky")\n    draw_rect(0, 196, 320, 44, "green")\n    draw_coin(coin_x, coin_y)\n    draw_hero(x, 180)\n`,
+  id: "pz-collide", world: 6, title: "Coin Catcher", type: "code", mode: "game",
+  story: "Coins rain from the sky. Catch them!",
+  learn: `<p><code>hero.colliderect(coin)</code> is True when the two pictures overlap. That's <b>collision detection</b>.</p>
+<p><code>random.randint(20, 620)</code> picks a random number.</p>`,
+  bridge: { blocks: [{ c: "event", t: "on sprite of kind Player overlaps Food", kids: [{ c: "var", t: "change score by 1" }] }], py: "if hero.colliderect(coin):\n    score += 1" },
+  task: `When Pixel touches the coin: add 1 to <code>score</code>, play <code>sounds.coin</code>, and send the coin back to the top at a random x. Show <code>Score: N</code> on screen.`,
+  starter: `import random\nWIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (320, 424))\ncoin = Actor("coin", (320, 0))\nscore = 0\n\ndef update():\n    global score\n    if keyboard.left:\n        hero.x -= 6\n    if keyboard.right:\n        hero.x += 6\n    coin.y += 4\n    if coin.top > HEIGHT:\n        coin.y = 0\n        coin.x = random.randint(20, 620)\n    # catch the coin here!\n\ndef draw():\n    screen.fill("skyblue")\n    hero.draw()\n    coin.draw()\n`,
   check: `
 def check():
-    ns["x"] = 150; ns["coin_x"] = 150; ns["coin_y"] = 170; ns["score"] = 0
-    f, err = sim(r, 8)
-    if err: return False, err
-    if ns.get("score", 0) < 1:
-        return False, "I put the coin right on Pixel, but the score didn't go up. Use if touching(x, 180, coin_x, coin_y):"
-    if ns.get("score") > 1:
-        return False, "The score went up more than once for one coin! Send the coin back to the top when caught."
-    if ns.get("coin_y", 999) > 60:
-        return False, "After catching, send the coin back to the top: coin_y = 0"
-    if not [c for c in f[-1] if c[0] == "text"]:
-        return False, 'Show the score: draw_text("Score: " + str(score), 10, 10)'
-    return True, "Collision detection works! 💰 How high can you score?"
-`,
-  hints: ["if touching(x, 180, coin_x, coin_y):", "Inside: score = score + 1, coin_y = 0, coin_x = random.randint(0, 300)", 'At the end of update(): draw_text("Score: " + str(score), 10, 10)'],
-},
-{
-  id: "dodge", world: 6, title: "Dodge the Rocks", type: "code", mode: "game",
-  story: "Rocks are falling! Use a list to track MANY rocks. Get hit and it's game over.",
-  learn: `<p>Each rock is a little list <code>[x, y]</code>, and <code>rocks</code> is a list of them. Loop through to move and draw each one. <code>rock[1]</code> is its y.</p>`,
-  task: `Inside the rock loop: if Pixel touches a rock, set <code>game_over = True</code>. When game_over is True, show <code>GAME OVER</code>.`,
-  starter: `import random\n\nx = 150\nrocks = [[50, 0], [150, -80], [250, -160]]\ngame_over = False\n\ndef update():\n    global x, game_over\n    if game_over:\n        # show GAME OVER here, then return to stop\n        return\n\n    if key_down("left"):\n        x = x - 5\n    if key_down("right"):\n        x = x + 5\n\n    clear("navy")\n    for rock in rocks:\n        rock[1] = rock[1] + 4\n        if rock[1] > 240:\n            rock[1] = 0\n            rock[0] = random.randint(10, 310)\n        # check if this rock hits Pixel!\n        draw_circle(rock[0], rock[1], 8, "gray")\n    draw_hero(x, 200)\n`,
-  check: `
-def check():
-    ns["x"] = 100; ns["rocks"] = [[108, 195]]; ns["game_over"] = False
-    f, err = sim(r, 5)
-    if err: return False, err
-    if ns.get("game_over") is not True:
-        return False, "I dropped a rock right on Pixel, but game_over didn't become True. Use touching(x + 8, 208, rock[0], rock[1])"
+    ns["coin"].pos = ns["hero"].pos
+    ns["score"] = 0
     f, err = sim(r, 3)
     if err: return False, err
-    if not any(c[0] == "text" and "game over" in c[1].lower() for c in f[-1]):
-        return False, "When game_over is True, draw GAME OVER on the screen."
-    ns["x"] = 100; ns["rocks"] = [[300, 0]]; ns["game_over"] = False
-    f, err = sim(r, 20)
-    if ns.get("game_over"):
-        return False, "Game over happened when the rock was far away. Check your touching()."
+    if ns["score"] < 1:
+        return False, "I put the coin right on Pixel, but score didn't go up. Use if hero.colliderect(coin):"
+    if ns["score"] > 1:
+        return False, "Score went up more than once for one coin! Send the coin back to the top when caught."
+    if ns["coin"].y > 60:
+        return False, "After catching, send the coin to the top: coin.y = 0"
+    if not any("score" in t for t in texts(f[-1])):
+        return False, 'Show the score: screen.draw.text("Score: " + str(score), (10, 10))'
+    return True, "Collision detection works! 💰 How high can you score?"
+`,
+  hints: ["if hero.colliderect(coin):", "Inside: score += 1, sounds.coin.play(), coin.y = 0, coin.x = random.randint(20, 620)", 'In draw(): screen.draw.text("Score: " + str(score), (10, 10))'],
+},
+{
+  id: "pz-lists", world: 6, title: "Dodge the Rocks", type: "code", mode: "game",
+  story: "Rocks are falling! A list of Actors lets you have as many as you want.",
+  learn: `<p>A list can hold Actors. Loop through it to move and draw each one. <code>return</code> leaves update() early, which is an easy way to freeze the game.</p>`,
+  task: `Inside the rock loop: if a rock hits Pixel, set <code>game_over = True</code> and play <code>sounds.hit</code>. In draw(), show <code>GAME OVER</code> when it's over.`,
+  starter: `import random\nWIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (320, 424))\nrocks = []\nfor i in range(4):\n    rocks.append(Actor("rock", (random.randint(20, 620), -i * 150)))\ngame_over = False\n\ndef update():\n    global game_over\n    if game_over:\n        return\n    if keyboard.left:\n        hero.x -= 6\n    if keyboard.right:\n        hero.x += 6\n    for rock in rocks:\n        rock.y += 5\n        if rock.top > HEIGHT:\n            rock.y = -20\n            rock.x = random.randint(20, 620)\n        # did this rock hit the hero?\n\ndef draw():\n    screen.fill("midnightblue")\n    hero.draw()\n    for rock in rocks:\n        rock.draw()\n    # show GAME OVER when the game is over\n`,
+  check: `
+def check():
+    ns["rocks"][:] = [Actor("rock", ns["hero"].pos)]
+    ns["game_over"] = False
+    f, err = sim(r, 2)
+    if err: return False, err
+    if ns["game_over"] is not True:
+        return False, "I dropped a rock right on Pixel, but game_over didn't become True. Use if hero.colliderect(rock):"
+    if not any("game over" in t for t in texts(f[-1])):
+        return False, 'When game_over is True, draw GAME OVER: if game_over: screen.draw.text(...)'
+    ns["rocks"][:] = [Actor("rock", (40, 40))]
+    ns["hero"].pos = (600, 424)
+    ns["game_over"] = False
+    f, err = sim(r, 10)
+    if ns["game_over"]:
+        return False, "Game over happened when the rock was far away!"
     return True, "A real dodge game! ☄️ How long can you survive?"
 `,
-  hints: ["Inside the for loop: if touching(x + 8, 208, rock[0], rock[1]):", "In that if: game_over = True", 'Before return: draw_text("GAME OVER", 100, 110, "red", 20)'],
+  hints: ["Inside the for loop (indented with the rock lines): if hero.colliderect(rock):", "In that if: game_over = True and sounds.hit.play()", '    if game_over:\n        screen.draw.text("GAME OVER", center=(320, 240), fontsize=80, color="red")'],
+},
+{
+  id: "pz-keydown", world: 6, title: "Pew Pew!", type: "code", mode: "game",
+  story: "Your ship needs lasers!",
+  learn: `<p><code>on_key_down(key)</code> runs <b>once</b> each time a key is pressed. (keyboard.space stays True the whole time it's held.) Check which key with <code>key == keys.SPACE</code>.</p>
+<p><code>lasers[:]</code> makes a copy of the list, so it's safe to remove items while looping.</p>`,
+  task: `1. When SPACE is pressed: add <code>Actor("laser", ship.pos)</code> to <code>lasers</code> and play <code>sounds.laser</code>.<br>2. In update, remove a laser once its bottom goes above the top of the screen (<code>laser.bottom &lt; 0</code>).`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nship = Actor("ship", (320, 440))\nlasers = []\n\ndef on_key_down(key):\n    pass   # fire a laser when key == keys.SPACE\n\ndef update():\n    if keyboard.left:\n        ship.x -= 6\n    if keyboard.right:\n        ship.x += 6\n    for laser in lasers[:]:\n        laser.y -= 10\n        # remove the laser when it goes off the top\n\ndef draw():\n    screen.fill("black")\n    ship.draw()\n    for laser in lasers:\n        laser.draw()\n`,
+  check: `
+def check():
+    f, err = sim(r, 1, presses=lambda i: ["space"])
+    if err: return False, err
+    if len(ns["lasers"]) != 1:
+        return False, "Pressing SPACE should add one laser: if key == keys.SPACE: lasers.append(Actor(\\"laser\\", ship.pos))"
+    y0 = ns["lasers"][0].y
+    f, err = sim(r, 5)
+    if ns["lasers"] and ns["lasers"][0].y >= y0:
+        return False, "Lasers should fly up."
+    f, err = sim(r, 80)
+    if err: return False, err
+    if ns["lasers"]:
+        return False, "Lasers that leave the screen should be removed: if laser.bottom < 0: lasers.remove(laser)"
+    return True, "Pew pew! 🚀 Hold an arrow and tap SPACE."
+`,
+  hints: ["Inside on_key_down: if key == keys.SPACE:", 'lasers.append(Actor("laser", ship.pos)) and sounds.laser.play()', "        if laser.bottom < 0:\n            lasers.remove(laser)"],
 },
 {
   id: "brain-game", world: 6, title: "Brain Scan: Game Loop", type: "predict", mode: "console",
-  story: "Pretend you're the computer running update() 4 times.",
+  story: "Pretend you're Pygame Zero calling update() 4 times.",
   learn: `<p>Track <code>x</code> after each update. Watch out for the if!</p>`,
   task: `What does this print?`,
   starter: `x = 0\n\ndef update():\n    global x\n    x = x + 5\n    if x > 12:\n        x = 0\n\nfor i in range(4):\n    update()\nprint(x)\n`,
   choices: ["20", "0", "5", "15"], answer: 2,
   explain: "After each update: 5, 10, 15 → more than 12 so back to 0, then 5.",
-  hints: ["Write down x after each update.", "5, then 10, then...", "15 is more than 12, so x becomes 0. One more update."],
+  hints: ["Write x down after each update.", "5, then 10, then...", "15 is more than 12, so x becomes 0. One more update."],
 },
 {
-  id: "final-boss", world: 6, title: "👑 FINAL BOSS: Your Own Game", type: "code", mode: "game", boss: true,
-  story: "The final challenge. No starter code. Build a whole game from scratch, like real game developers do. You have everything you need!",
-  learn: `<p>Your game must have:</p>
-<ul><li>✅ an <code>update()</code> function</li><li>✅ arrow key controls (<code>key_down</code>)</li><li>✅ a <code>score</code> that changes</li><li>✅ an <code>if</code> and a loop</li><li>✅ text on screen (score, win or lose)</li></ul>
-<p>Ideas: coin catcher with a timer, a dodge game that speeds up, a jumping game... It's YOUR game!</p>`,
-  task: `Build your own game. Press RUN and the checker will play it for 60 seconds.`,
-  starter: `# 👑 Your game. Your rules.\n# Plan it first:\n#   What does the player control?\n#   How do you score?\n#   How do you win or lose?\n\n`,
+  id: "boss6", world: 6, title: "BOSS: Space Defender", type: "code", mode: "game", boss: true,
+  story: "👾 GALAXY BOSS! Aliens are invading. Build a full shooter game!",
+  learn: `<p><code>random.randint(1, 40) == 1</code> is True about once every 40 frames. Perfect for spawning aliens now and then!</p>
+<p>To check every laser against every alien, put a loop inside a loop.</p>`,
+  task: `Your ship and lasers already work. Add:<br>1. Spawn aliens at the top every so often (add to <code>aliens</code>), falling 2 per frame<br>2. Laser hits alien: remove both, <code>score += 10</code>, play <code>sounds.explode</code><br>3. Alien touches the ship or reaches the bottom: <code>game_over = True</code><br>4. Draw the score, and GAME OVER when it's over`,
+  starter: `import random\nWIDTH = 640\nHEIGHT = 480\nship = Actor("ship", (320, 440))\nlasers = []\naliens = []\nscore = 0\ngame_over = False\n\ndef on_key_down(key):\n    if key == keys.SPACE and not game_over:\n        lasers.append(Actor("laser", ship.pos))\n        sounds.laser.play()\n\ndef update():\n    global score, game_over\n    if game_over:\n        return\n    if keyboard.left:\n        ship.x -= 6\n    if keyboard.right:\n        ship.x += 6\n    for laser in lasers[:]:\n        laser.y -= 10\n        if laser.bottom < 0:\n            lasers.remove(laser)\n    # 👾 aliens: spawn, move, collide\n\ndef draw():\n    screen.fill("black")\n    ship.draw()\n    for laser in lasers:\n        laser.draw()\n    for alien in aliens:\n        alien.draw()\n`,
+  check: `
+def check():
+    f, err = sim(r, 400)
+    if err: return False, "Your game crashed: " + err
+    if not any(imgs(c, "alien") for c in f):
+        return False, "No aliens showed up! Spawn some: if random.randint(1, 40) == 1: aliens.append(Actor(\\"alien\\", (random.randint(20, 620), 0)))"
+    if not any(any("score" in t for t in texts(c)) for c in f):
+        return False, 'Draw the score: screen.draw.text("Score: " + str(score), (10, 10))'
+    ns["game_over"] = False; ns["score"] = 0
+    ns["aliens"][:] = [Actor("alien", (320, 200))]
+    ns["lasers"][:] = [Actor("laser", (320, 214))]
+    ns["ship"].pos = (60, 440)
+    f, err = sim(r, 2)
+    if err: return False, err
+    if ns["score"] < 10:
+        return False, "I put a laser right on an alien, but score didn't go up by 10. Loop over aliens, and inside, over lasers: if laser.colliderect(alien):"
+    if any(abs(a.x - 320) < 2 and a.y < 210 for a in ns["aliens"]):
+        return False, "The alien that got hit should be removed: aliens.remove(alien)"
+    ns["game_over"] = False
+    ns["aliens"][:] = [Actor("alien", ns["ship"].pos)]
+    ns["lasers"][:] = []
+    f, err = sim(r, 2)
+    if not ns["game_over"]:
+        return False, "An alien touched the ship, but game_over didn't become True."
+    f, err = sim(r, 2)
+    if not any("game over" in t for t in texts(f[-1])):
+        return False, "Show GAME OVER when the game is over."
+    return True, "👾 BOSS DEFEATED! You built a complete space shooter in real Python! Download it for your ThinkPad! 💾"
+`,
+  hints: ["Spawn: if random.randint(1, 40) == 1: aliens.append(Actor(\"alien\", (random.randint(20, 620), 0)))", "Loop aliens[:] → move it (alien.y += 2) → check ship/bottom → loop lasers[:] → if laser.colliderect(alien): remove both, add score.", '    for alien in aliens[:]:\n        alien.y += 2\n        if alien.colliderect(ship) or alien.bottom > HEIGHT:\n            game_over = True\n            sounds.lose.play()\n        for laser in lasers[:]:\n            if laser.colliderect(alien):\n                lasers.remove(laser)\n                if alien in aliens:\n                    aliens.remove(alien)\n                score += 10\n                sounds.explode.play()'],
+},
+// ======================================================================= WORLD 7: OBJECT OUTPOST
+{
+  id: "cls-intro", world: 7, title: "Blueprints", type: "code", mode: "console",
+  story: "Big games have hundreds of enemies. Pros don't write each one. They make a blueprint called a class.",
+  learn: `<p>A <b>class</b> is a blueprint. <b>Objects</b> are things built from it. <code>__init__</code> runs when you make one. <code>self</code> means "this object".</p>`,
+  bridge: { blocks: [{ c: "var", t: "set enemy1 to sprite of kind Enemy" }, { c: "var", t: "set enemy2 to sprite of kind Enemy" }], py: 'enemy1 = Enemy("Zog")\nenemy2 = Enemy("Blip")' },
+  warmup: { text: "Run it. Then add <code>bob = Pet(\"Bob\")</code> and <code>bob.speak()</code>. Two pets from one blueprint!", code: 'class Pet:\n    def __init__(self, name):\n        self.name = name\n\n    def speak(self):\n        print(self.name + " says hi!")\n\nrex = Pet("Rex")\nrex.speak()\n' },
+  task: `Make <code>class Monster</code>: <code>__init__(self, name, hp)</code> stores both, and <code>roar(self)</code> prints <code>NAME roars!</code>. Make two monsters and make both roar.`,
+  starter: `class Monster:\n    def __init__(self, name, hp):\n        \n`,
+  check: `
+def check():
+    M = ns.get("Monster")
+    if not isinstance(M, type):
+        return False, "Make class Monster:"
+    m, o, e = capture(M, "Zog", 30)
+    if e: return False, e
+    if getattr(m, "name", None) != "Zog" or getattr(m, "hp", None) != 30:
+        return False, "__init__ should store both: self.name = name and self.hp = hp"
+    v, o, e = capture(getattr(m, "roar", None) or (lambda: None))
+    if e: return False, e
+    if "zog roars" not in o.lower():
+        return False, 'roar() should print the name + " roars!" Use self.name inside roar.'
+    if sum("roars" in l.lower() for l in lines) < 2:
+        return False, "Make two monsters and call roar() on both."
+    return True, "Your first class! One blueprint, as many monsters as you want. 🧱"
+`,
+  hints: ["In __init__: self.name = name and self.hp = hp", 'def roar(self):\n    print(self.name + " roars!")', 'Below the class:\na = Monster("Zog", 30)\nb = Monster("Blip", 10)\na.roar()\nb.roar()'],
+},
+{
+  id: "cls-methods", world: 7, title: "Monster Health", type: "code", mode: "console",
+  story: "Monsters need to take damage. Teach the blueprint how!",
+  learn: `<p>A <b>method</b> is a function inside a class. It can read and change the object's own data with <code>self</code>.</p>`,
+  task: `Add two methods:<br>• <code>hit(self, amount)</code>: subtract from hp, but never go below 0<br>• <code>is_alive(self)</code>: return True if hp is more than 0`,
+  starter: `class Monster:\n    def __init__(self, name, hp):\n        self.name = name\n        self.hp = hp\n\n    def roar(self):\n        print(self.name + " roars!")\n\n    # add hit and is_alive here\n`,
+  check: `
+def check():
+    M = ns.get("Monster")
+    if not isinstance(M, type): return False, "Keep class Monster."
+    m = M("A", 10)
+    for name in ("hit", "is_alive"):
+        if not callable(getattr(m, name, None)):
+            return False, f"Add the method {name} inside the class (indented like roar)."
+    v, o, e = capture(m.hit, 3)
+    if e: return False, e
+    if m.hp != 7: return False, f"After hit(3), hp should be 7 but it's {m.hp}."
+    capture(m.hit, 20)
+    if m.hp != 0: return False, f"hp should never go below 0. After a big hit it's {m.hp}."
+    v, o, e = capture(m.is_alive)
+    if v is not False: return False, "is_alive() should return False when hp is 0."
+    v, o, e = capture(M("B", 5).is_alive)
+    if v is not True: return False, "is_alive() should return True when hp is more than 0."
+    return True, "Monsters can take damage now! 💥"
+`,
+  hints: ["def hit(self, amount): self.hp = self.hp - amount", "Then: if self.hp < 0: self.hp = 0. And def is_alive(self): return self.hp > 0", "    def hit(self, amount):\n        self.hp = self.hp - amount\n        if self.hp < 0:\n            self.hp = 0\n\n    def is_alive(self):\n        return self.hp > 0"],
+},
+{
+  id: "brain-objects", world: 7, title: "Brain Scan: Objects", type: "predict", mode: "console",
+  story: "Two objects from the same class. Do they share their numbers?",
+  learn: `<p>Every object keeps its <b>own</b> copy of its data.</p>`,
+  task: `What does this print?`,
+  starter: `class Counter:\n    def __init__(self):\n        self.n = 0\n\n    def add(self, amount):\n        self.n = self.n + amount\n\na = Counter()\nb = Counter()\na.add(5)\nb.add(2)\na.add(1)\nprint(a.n, b.n)\n`,
+  choices: ["8 8", "6 2", "6 8", "5 2"], answer: 1,
+  explain: "a and b each have their own n. a gets 5 + 1 = 6. b gets 2.",
+  hints: ["Track a.n and b.n separately.", "a.add is called twice.", "b.add is called once."],
+},
+{
+  id: "cls-player", world: 7, title: "Player Class", type: "code", mode: "game",
+  story: "Pros put each game character in its own class. Start with the player!",
+  learn: `<p>Put the Actor <b>inside</b> the object: <code>self.actor = Actor(...)</code>. The object's own <code>update()</code> and <code>draw()</code> take care of it. The main game just calls them.</p>`,
+  task: `Finish <code>Player.update</code>: the arrow keys move <code>self.actor.x</code> by <code>self.speed</code> (left and right).`,
+  starter: `WIDTH = 640\nHEIGHT = 480\n\nclass Player:\n    def __init__(self):\n        self.actor = Actor("hero", (320, 400))\n        self.speed = 5\n\n    def update(self):\n        pass   # move self.actor with the arrow keys\n\n    def draw(self):\n        self.actor.draw()\n\nplayer = Player()\n\ndef update():\n    player.update()\n\ndef draw():\n    screen.fill("skyblue")\n    player.draw()\n`,
+  check: `
+def check():
+    p = ns.get("player")
+    if p is None or not hasattr(p, "actor"): return False, "Keep player = Player()"
+    x0 = p.actor.x
+    f, err = sim(r, 10, lambda i: ["right"])
+    if err: return False, err
+    if abs(p.actor.x - x0 - 50) > 0.01: return False, "Holding right 10 frames should move 50 pixels (speed 5). Use self.actor.x += self.speed"
+    x0 = p.actor.x
+    f, err = sim(r, 10, lambda i: ["left"])
+    if abs(x0 - p.actor.x - 50) > 0.01: return False, "Holding left should move left at self.speed."
+    return True, "Your player lives in its own class now. Clean code! 🧹"
+`,
+  hints: ["Inside update(self): if keyboard.right: ...", "Use self.actor.x and self.speed (with self.!).", "        if keyboard.left:\n            self.actor.x -= self.speed\n        if keyboard.right:\n            self.actor.x += self.speed"],
+},
+{
+  id: "cls-enemies", world: 7, title: "Enemy Army", type: "code", mode: "game",
+  story: "One Enemy class. Five enemies. Each one remembers its own speed!",
+  learn: `<p>Make lots of objects with a loop and keep them in a list. <code>random.randint(2, 6)</code> gives each one a different speed.</p>`,
+  task: `1. In <code>Enemy.update</code>: bounce. If the actor's left goes below 0 or its right goes past WIDTH, flip the speed: <code>self.speed = -self.speed</code><br>2. Use a loop to make 5 enemies at y = 60, 140, 220, 300, 380 (that's <code>60 + i * 80</code>), random x, random speed 2 to 6.`,
+  starter: `import random\nWIDTH = 640\nHEIGHT = 480\n\nclass Enemy:\n    def __init__(self, x, y, speed):\n        self.actor = Actor("slime", (x, y))\n        self.speed = speed\n\n    def update(self):\n        self.actor.x += self.speed\n        # bounce off the walls!\n\n    def draw(self):\n        self.actor.draw()\n\nenemies = []\n# make 5 enemies here with a loop\n\ndef update():\n    for e in enemies:\n        e.update()\n\ndef draw():\n    screen.fill("darkslategray")\n    for e in enemies:\n        e.draw()\n`,
+  check: `
+def check():
+    es = ns.get("enemies", [])
+    E = ns.get("Enemy")
+    if len(es) < 5 or not all(isinstance(e, E) for e in es):
+        return False, f"Make 5 Enemy objects in a loop and append them to enemies. You have {len(es)}."
+    ys = sorted(round(e.actor.y) for e in es)
+    if ys[:5] != [60, 140, 220, 300, 380]:
+        return False, "Put them at y = 60 + i * 80 (60, 140, 220, 300, 380)."
+    f, err = sim(r, 400)
+    if err: return False, err
+    xs = [x for c in f for (x, y) in imgs(c, "slime")]
+    if min(xs) < -20 or max(xs) > 660:
+        return False, "Enemies are leaving the screen! In update: if self.actor.left < 0 or self.actor.right > WIDTH: self.speed = -self.speed"
+    return True, "An army from one blueprint! 🟢🟢🟢🟢🟢"
+`,
+  hints: ["Bounce: if self.actor.left < 0 or self.actor.right > WIDTH:", "Make them: for i in range(5): enemies.append(Enemy(random.randint(50, 590), 60 + i * 80, random.randint(2, 6)))", "        if self.actor.left < 0 or self.actor.right > WIDTH:\n            self.speed = -self.speed"],
+},
+{
+  id: "cls-bug", world: 7, title: "Bug Hunt: Self", type: "fix", mode: "console",
+  story: "🐛 The spaceship class is full of bugs. Most are about self!",
+  learn: `<p>Inside a class, the object's data is always <code>self.something</code>. Without <code>self.</code> it's just a temporary variable that disappears. And calling a method needs <code>()</code>.</p>`,
+  task: `Fix it so it prints <code>Falcon has 90 fuel</code> then <code>Falcon has 80 fuel</code>.`,
+  starter: `class Ship:\n    def __init__(self, name):\n        name = name\n        self.fuel = 100\n\n    def fly(self):\n        fuel = self.fuel - 10\n        print(self.name, "has", self.fuel, "fuel")\n\ns = Ship("Falcon")\ns.fly\ns.fly()\n`,
+  check: `
+def check():
+    if lines != ["Falcon has 90 fuel", "Falcon has 80 fuel"]:
+        return False, "It should print Falcon has 90 fuel, then Falcon has 80 fuel. Yours: " + (", ".join(lines) or "nothing")
+    return True, "All self bugs squashed! 🐛"
+`,
+  hints: ["Three bugs. Run it and read the error first.", "In __init__: self.name = name. In fly: self.fuel = self.fuel - 10", "s.fly needs () to actually run: s.fly()"],
+},
+{
+  id: "cls-inherit", world: 7, title: "Boss Enemy", type: "code", mode: "console",
+  story: "A boss is an enemy... but tougher. Don't copy the Enemy class. Build on it!",
+  learn: `<p><code>class Boss(Enemy):</code> means a Boss <b>is an</b> Enemy. It gets all of Enemy's methods for free, and can add or replace some. <code>super().__init__(...)</code> runs Enemy's own __init__.</p>`,
+  task: `Make <code>class Boss(Enemy)</code>:<br>• <code>__init__(self, name)</code> calls <code>super().__init__(name, 500)</code> and sets <code>self.shield = 100</code><br>• <code>hit(self, amount)</code>: if shield is more than 0, damage the shield instead (never below 0). Otherwise call <code>super().hit(amount)</code>.<br>Then make a Boss and describe it.`,
+  starter: `class Enemy:\n    def __init__(self, name, hp):\n        self.name = name\n        self.hp = hp\n\n    def hit(self, amount):\n        self.hp = max(0, self.hp - amount)\n\n    def describe(self):\n        print(self.name, "has", self.hp, "hp")\n\n# make class Boss here\n`,
+  check: `
+def check():
+    E, B = ns.get("Enemy"), ns.get("Boss")
+    if not isinstance(B, type) or not issubclass(B, E):
+        return False, "Make class Boss(Enemy):"
+    b, o, e = capture(B, "Dragon")
+    if e: return False, e
+    if getattr(b, "hp", None) != 500 or getattr(b, "shield", None) != 100:
+        return False, "A new Boss should have hp 500 and shield 100. Use super().__init__(name, 500) and self.shield = 100"
+    capture(b.hit, 60)
+    if b.shield != 40 or b.hp != 500: return False, f"After hit(60): shield should be 40, hp 500. Yours: shield {b.shield}, hp {b.hp}"
+    capture(b.hit, 60)
+    if b.shield != 0 or b.hp != 500: return False, f"The shield should stop at 0 (not negative). Yours: shield {b.shield}, hp {b.hp}"
+    capture(b.hit, 50)
+    if b.hp != 450: return False, "Once the shield is gone, hits should hurt hp. Call super().hit(amount)"
+    if not any("has" in l for l in lines):
+        return False, "Make a Boss and call describe() on it."
+    return True, "Inheritance unlocked! Boss got describe() for free from Enemy. 🐉"
+`,
+  hints: ["class Boss(Enemy): then def __init__(self, name): with super().__init__(name, 500)", "In hit: if self.shield > 0: self.shield = max(0, self.shield - amount) else: super().hit(amount)", 'class Boss(Enemy):\n    def __init__(self, name):\n        super().__init__(name, 500)\n        self.shield = 100\n\n    def hit(self, amount):\n        if self.shield > 0:\n            self.shield = max(0, self.shield - amount)\n        else:\n            super().hit(amount)\n\nb = Boss("Dragon")\nb.describe()'],
+},
+{
+  id: "cls-bullets", world: 7, title: "Bullet Cleanup", type: "code", mode: "game",
+  story: "Bullets that fly off screen still use memory. Real games clean them up!",
+  learn: `<p>Give each bullet a <code>dead</code> flag. Then rebuild the list with a <b>list comprehension</b>:</p>
+<pre>bullets = [b for b in bullets if not b.dead]</pre>
+<p>Read it as: "keep every b in bullets, if it's not dead."</p>`,
+  task: `1. In <code>Bullet.update</code>: when the actor's bottom goes above 0, set <code>self.dead = True</code><br>2. In the main update: remove dead bullets with a list comprehension.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nship = Actor("ship", (320, 440))\n\nclass Bullet:\n    def __init__(self, x, y):\n        self.actor = Actor("laser", (x, y))\n        self.dead = False\n\n    def update(self):\n        self.actor.y -= 8\n        # when it goes off the top, set self.dead = True\n\n    def draw(self):\n        self.actor.draw()\n\nbullets = []\n\ndef on_key_down(key):\n    if key == keys.SPACE:\n        bullets.append(Bullet(ship.x, ship.top))\n\ndef update():\n    global bullets\n    if keyboard.left:\n        ship.x -= 6\n    if keyboard.right:\n        ship.x += 6\n    for b in bullets:\n        b.update()\n    # remove dead bullets with a list comprehension here\n\ndef draw():\n    screen.fill("black")\n    ship.draw()\n    for b in bullets:\n        b.draw()\n`,
+  check: `
+def check():
+    import re
+    f, err = sim(r, 1, presses=lambda i: ["space"])
+    if err: return False, err
+    if len(ns["bullets"]) != 1: return False, "Pressing SPACE should still fire one bullet."
+    f, err = sim(r, 70)
+    if err: return False, err
+    if ns["bullets"]:
+        if getattr(ns["bullets"][0], "dead", False):
+            return False, "The bullet is marked dead, but still in the list. Add: bullets = [b for b in bullets if not b.dead]"
+        return False, "The bullet left the screen but isn't marked dead: if self.actor.bottom < 0: self.dead = True"
+    if not re.search(r"bullets\\s*=\\s*\\[.+\\bfor\\b.+\\bin\\s+bullets", code):
+        return False, "Use a list comprehension: bullets = [b for b in bullets if not b.dead]"
+    return True, "Clean code, clean memory! ♻️"
+`,
+  hints: ["In Bullet.update: if self.actor.bottom < 0:", "self.dead = True", "    bullets = [b for b in bullets if not b.dead]"],
+},
+{
+  id: "boss7", world: 7, title: "BOSS: Monster Arena", type: "code", mode: "game", boss: true,
+  story: "👾 OUTPOST BOSS! Build an arena game with your own classes. Grab gems, dodge the chasing slimes!",
+  learn: `<p>To chase: if the chaser is left of the player, move right; if it's right, move left. Same for up and down.</p>`,
+  task: `Build it with these names (the checker uses them):<br>• <code>class Player</code> with <code>self.actor</code>, moved by all 4 arrows<br>• <code>class Chaser</code> made with <code>Chaser(x, y)</code>, has <code>self.actor</code> (a slime) and chases the player at speed 1.5<br>• <code>player</code>, a list <code>chasers</code>, a <code>gem</code> Actor, <code>score</code> and <code>lives</code><br>• Gem touched: score + 1, move the gem to a random spot<br>• Chaser touches player: lives − 1, move that chaser to a corner<br>• Draw score and lives`,
+  starter: `import random\nWIDTH = 640\nHEIGHT = 480\nscore = 0\nlives = 3\n\n# 👾 Boss time! Build Player and Chaser classes.\n\n`,
+  check: `
+def check():
+    P_, C_ = ns.get("Player"), ns.get("Chaser")
+    if not isinstance(P_, type) or not isinstance(C_, type):
+        return False, "Make class Player and class Chaser."
+    p = ns.get("player")
+    if not isinstance(p, P_) or not hasattr(p, "actor"):
+        return False, "Make player = Player(), with self.actor inside."
+    if not isinstance(ns.get("chasers"), list) or not hasattr(ns.get("gem"), "colliderect"):
+        return False, "You need a list called chasers and a gem Actor."
+    f, err = sim(r, 2)
+    if err: return False, "Your game crashed: " + err
+    p.actor.pos = (500, 400)
+    c, o, e = capture(C_, 100, 100)
+    if e: return False, "Chaser(100, 100) didn't work: " + e
+    ns["chasers"][:] = [c]
+    ns["gem"].pos = (40, 440)
+    d0 = c.actor.distance_to(p.actor)
+    f, err = sim(r, 30)
+    if err: return False, err
+    if d0 - c.actor.distance_to(p.actor) < 30:
+        return False, "The chaser should move toward the player (1.5 pixels each way per frame)."
+    s0 = ns["score"]
+    ns["chasers"][:] = []
+    ns["gem"].pos = p.actor.pos
+    f, err = sim(r, 1)
+    if ns["score"] != s0 + 1:
+        return False, "Touching the gem should add 1 to score."
+    if ns["gem"].distance_to(p.actor) < 20:
+        return False, "Move the gem somewhere new after it's collected."
+    l0 = ns["lives"]
+    c2, o, e = capture(C_, p.actor.x, p.actor.y)
+    ns["chasers"][:] = [c2]
+    f, err = sim(r, 1)
+    if ns["lives"] != l0 - 1:
+        return False, "A chaser touching the player should take away 1 life (just once, then move the chaser away)."
+    t = " ".join(texts(f[-1]))
+    if "score" not in t or "lives" not in t:
+        return False, "Draw both the score and the lives on screen."
+    return True, "👾 BOSS DEFEATED! A whole game built from your own classes. That's how real games are made!"
+`,
+  hints: ["Start with class Player (like the Player Class level, but add up/down). Then class Chaser(x, y) with an update(self) that takes the player.", "Chaser update: if self.actor.x < player.actor.x: self.actor.x += 1.5 (and the other 3 directions).", 'In the main update: player.update(), then for c in chasers: c.update(); if c.actor.colliderect(player.actor): lives -= 1; c.actor.pos = (20, 20). Then: if player.actor.colliderect(gem): score += 1; gem.pos = (random.randint(20, 620), random.randint(20, 460))'],
+},
+);
+window.CQ_LEVELS.push(
+// ======================================================================= WORLD 8: PRO STUDIO
+{
+  id: "states", world: 8, title: "Game States", type: "code", mode: "game",
+  story: "Real games have screens: a menu, the game itself, and GAME OVER. A state variable keeps track of which one you're on.",
+  learn: `<p><code>state</code> holds words like <code>"menu"</code>, <code>"play"</code> or <code>"over"</code>. update() and draw() check it with if/elif.</p>`,
+  task: `1. In <code>on_key_down</code>: on the menu, SPACE starts the game (<code>state = "play"</code>, <code>score = 0</code>). On the game-over screen, SPACE goes back to the menu.<br>2. In <code>draw</code>: on "play", show the score. On "over", show <code>GAME OVER</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nstate = "menu"\nscore = 0\n\ndef on_key_down(key):\n    global state, score\n    # menu + SPACE: start playing\n    # over + SPACE: back to the menu\n\ndef update():\n    global state, score\n    if state == "play":\n        score += 1\n        if score >= 300:\n            state = "over"\n\ndef draw():\n    screen.fill("black")\n    if state == "menu":\n        screen.draw.text("PRESS SPACE", center=(320, 240), fontsize=48)\n    # draw the "play" screen and the "over" screen\n`,
+  check: `
+def check():
+    f, err = sim(r, 1)
+    if err: return False, err
+    if ns["state"] != "menu" or not any("press space" in t for t in texts(f[-1])):
+        return False, "The game should start on the menu."
+    f, err = sim(r, 2, presses=lambda i: ["space"] if i == 0 else [])
+    if err: return False, err
+    if ns["state"] != "play":
+        return False, 'On the menu, SPACE should switch to playing: if state == "menu" and key == keys.SPACE: state = "play"'
+    if not any(str(ns["score"]) in t for t in texts(f[-1])):
+        return False, 'While playing, draw the score: screen.draw.text("Score: " + str(score), (10, 10))'
+    ns["state"] = "over"
+    f, err = sim(r, 1)
+    if not any("game over" in t for t in texts(f[-1])):
+        return False, 'Draw GAME OVER when state == "over"'
+    f, err = sim(r, 1, presses=lambda i: ["space"])
+    if ns["state"] != "menu":
+        return False, "On the game-over screen, SPACE should go back to the menu."
+    return True, "Menu → play → game over → menu. That's a real game flow! 🔁"
+`,
+  hints: ['if state == "menu" and key == keys.SPACE: state = "play" and score = 0', 'elif state == "over" and key == keys.SPACE: state = "menu"', '    elif state == "play":\n        screen.draw.text("Score: " + str(score), (10, 10))\n    elif state == "over":\n        screen.draw.text("GAME OVER", center=(320, 240), fontsize=64, color="red")'],
+},
+{
+  id: "platforms", world: 8, title: "Platforms", type: "code", mode: "game",
+  story: "Time for a real platformer! Land on platforms instead of falling through.",
+  learn: `<p>A list of <code>Rect</code>s makes platforms. If Pixel is <b>falling</b> (<code>vy &gt; 0</code>) and touches a platform, put Pixel on top: <code>hero.bottom = p.top</code>.</p>`,
+  task: `In the platform loop: if <code>hero.colliderect(p)</code> and <code>vy &gt; 0</code>, then set <code>hero.bottom = p.top</code>, <code>vy = 0</code> and <code>on_ground = True</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (50, 400))\nvy = 0\non_ground = False\nplatforms = [Rect(0, 440, 640, 40), Rect(100, 340, 160, 20), Rect(360, 260, 160, 20), Rect(180, 170, 120, 20)]\n\ndef update():\n    global vy, on_ground\n    if keyboard.left:\n        hero.x -= 4\n    if keyboard.right:\n        hero.x += 4\n    if keyboard.up and on_ground:\n        vy = -11\n        sounds.jump.play()\n    vy += 0.5\n    hero.y += vy\n    on_ground = False\n    for p in platforms:\n        pass   # land on p if falling onto it\n\ndef draw():\n    screen.fill("skyblue")\n    for p in platforms:\n        screen.draw.filled_rect(p, "saddlebrown")\n    hero.draw()\n`,
+  check: `
+def check():
+    ns["hero"].midbottom = (180, 300); ns["vy"] = 0
+    f, err = sim(r, 60)
+    if err: return False, err
+    if abs(ns["hero"].bottom - 340) > 1:
+        return False, f"I dropped Pixel above a platform but it didn't land on it. Pixel's bottom is at {ns['hero'].bottom:.0f}, the platform top is 340."
+    ns["hero"].midbottom = (560, 380); ns["vy"] = 0
+    f, err = sim(r, 60)
+    if abs(ns["hero"].bottom - 440) > 1:
+        return False, "Pixel should land on the ground platform too."
+    f, err = sim(r, 10, lambda i: ["up"])
+    if ns["hero"].bottom > 420:
+        return False, "Pixel should be able to jump off a platform (set on_ground = True when landing)."
+    return True, "Platforms work! Climb to the top one! 🧗"
+`,
+  hints: ["if hero.colliderect(p) and vy > 0:", "Inside: hero.bottom = p.top, vy = 0, on_ground = True", "        if hero.colliderect(p) and vy > 0:\n            hero.bottom = p.top\n            vy = 0\n            on_ground = True"],
+},
+{
+  id: "tilemap", world: 8, title: "Tile Maps", type: "code", mode: "game",
+  story: "Pros design levels as TEXT. Each letter becomes a tile. Change the text, get a new level!",
+  learn: `<p>Each tile is 32 × 32. A letter at row <code>r</code>, column <code>c</code> goes at <code>x = c * 32</code>, <code>y = r * 32</code>.</p>
+<p><code>enumerate</code> gives you the number <b>and</b> the item: <code>for row, line in enumerate(LEVEL):</code></p>`,
+  task: `Build the level: for every <code>"#"</code> add <code>Actor("block", topleft=(c * 32, r * 32))</code> to <code>blocks</code>. For every <code>"o"</code> add a coin centered in its tile: <code>Actor("coin", center=(c * 32 + 16, r * 32 + 16))</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nLEVEL = [\n    "####################",\n    "#..................#",\n    "#..o.......o.......#",\n    "#.....####.....o...#",\n    "#..................#",\n    "#...o.........####.#",\n    "#.....######.......#",\n    "#..................#",\n    "#.o..........o.....#",\n    "#.......####.......#",\n    "#..................#",\n    "#..........o.......#",\n    "#..................#",\n    "#..................#",\n    "####################",\n]\nblocks = []\ncoins = []\n# build the level here\n\ndef draw():\n    screen.fill("skyblue")\n    for b in blocks:\n        b.draw()\n    for c in coins:\n        c.draw()\n`,
+  check: `
+def check():
+    L = ns["LEVEL"]
+    walls = [(c * 32, r * 32) for r, line in enumerate(L) for c, ch in enumerate(line) if ch == "#"]
+    cs = [(c * 32 + 16, r * 32 + 16) for r, line in enumerate(L) for c, ch in enumerate(line) if ch == "o"]
+    got_b = sorted((round(b.left), round(b.top)) for b in ns["blocks"])
+    got_c = sorted((round(c.x), round(c.y)) for c in ns["coins"])
+    if got_b != sorted(walls):
+        return False, f"blocks should have {len(walls)} blocks in the right spots (you have {len(got_b)}). Loop over rows AND columns."
+    if got_c != sorted(cs):
+        return False, f"coins should have {len(cs)} coins centered in their tiles (you have {len(got_c)})."
+    return True, "Level built from text! Try drawing your own map in LEVEL. 🗺️"
+`,
+  hints: ["for row, line in enumerate(LEVEL):\n    for col, ch in enumerate(line):", 'if ch == "#": blocks.append(Actor("block", topleft=(col * 32, row * 32)))', 'for row, line in enumerate(LEVEL):\n    for col, ch in enumerate(line):\n        if ch == "#":\n            blocks.append(Actor("block", topleft=(col * 32, row * 32)))\n        elif ch == "o":\n            coins.append(Actor("coin", center=(col * 32 + 16, row * 32 + 16)))'],
+},
+{
+  id: "walls", world: 8, title: "Solid Walls", type: "code", mode: "game",
+  story: "A maze! Pixel must not walk through walls. Find the gem.",
+  learn: `<p>The trick: move, then check. If you hit a wall, move back. Do left/right and up/down <b>separately</b>, so Pixel can slide along walls.</p>`,
+  task: `1. Finish <code>hits_wall()</code>: return True if the hero touches any wall in <code>walls</code>, otherwise False.<br>2. After each move in update, undo it if <code>hits_wall()</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nTILE = 40\nLEVEL = [\n    "################",\n    "#......#.......#",\n    "#.####.#.#####.#",\n    "#.#..........#.#",\n    "#.#.######.#.#.#",\n    "#......#...#...#",\n    "####.#.#.###.###",\n    "#....#.......#.#",\n    "#.####.#####.#.#",\n    "#.#....#.....#.#",\n    "#...##...#.....#",\n    "################",\n]\nwalls = []\nfor row, line in enumerate(LEVEL):\n    for col, ch in enumerate(line):\n        if ch == "#":\n            walls.append(Rect(col * TILE, row * TILE, TILE, TILE))\nhero = Actor("hero", (60, 60))\ngem = Actor("gem", (580, 420))\nfound = False\n\ndef hits_wall():\n    pass   # return True if the hero touches any wall\n\ndef update():\n    global found\n    dx = 0\n    dy = 0\n    if keyboard.left:\n        dx = -3\n    if keyboard.right:\n        dx = 3\n    if keyboard.up:\n        dy = -3\n    if keyboard.down:\n        dy = 3\n    hero.x += dx\n    # undo the x move if we hit a wall\n    hero.y += dy\n    # undo the y move if we hit a wall\n    if hero.colliderect(gem):\n        found = True\n\ndef draw():\n    screen.fill("black")\n    for w in walls:\n        screen.draw.filled_rect(w, "saddlebrown")\n    gem.draw()\n    hero.draw()\n    if found:\n        screen.draw.text("FOUND IT!", center=(320, 240), fontsize=64, color="gold")\n`,
+  check: `
+def check():
+    def overlapping():
+        return any(ns["hero"].colliderect(w) for w in ns["walls"])
+    ns["hero"].pos = (60, 60)
+    v, o, e = capture(ns["hits_wall"])
+    if e: return False, e
+    if v is not False:
+        return False, "hits_wall() should return False when the hero isn't touching a wall."
+    ns["hero"].pos = (20, 60)
+    v, o, e = capture(ns["hits_wall"])
+    if v is not True:
+        return False, "hits_wall() should return True when the hero is touching a wall."
+    for key in ("up", "left", "down"):
+        ns["hero"].pos = (60, 60)
+        f, err = sim(r, 30, lambda i: [key])
+        if err: return False, err
+        if overlapping():
+            return False, f"Holding {key}, Pixel walked into a wall! After moving, if hits_wall(): undo the move."
+    ns["hero"].pos = (60, 60)
+    f, err = sim(r, 30, lambda i: ["right"])
+    if ns["hero"].x < 100:
+        return False, "Pixel should still be able to walk in the open."
+    return True, "Solid walls! Now find the gem. 💎"
+`,
+  hints: ["def hits_wall():\n    for w in walls:\n        if hero.colliderect(w):\n            return True\n    return False", "After hero.x += dx:  if hits_wall(): hero.x -= dx", "Same after hero.y += dy:  if hits_wall(): hero.y -= dy"],
+},
+{
+  id: "anim", world: 8, title: "Animation", type: "code", mode: "game",
+  story: "Pixel slides around like a statue. Make those legs move!",
+  learn: `<p>Animation = switching pictures. <code>%</code> gives the remainder after dividing: <code>(frame // 8) % 2</code> flips between 0 and 1 every 8 frames.</p>
+<p>Change an actor's picture with <code>hero.image = "hero_walk"</code>.</p>`,
+  task: `When moving: switch between <code>"hero"</code> and <code>"hero_walk"</code> every 8 frames. When standing still: use <code>"hero"</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (320, 424))\nframe = 0\n\ndef update():\n    global frame\n    frame += 1\n    moving = False\n    if keyboard.left:\n        hero.x -= 3\n        moving = True\n    if keyboard.right:\n        hero.x += 3\n        moving = True\n    # animate here!\n\ndef draw():\n    screen.fill("skyblue")\n    screen.draw.filled_rect(Rect(0, 440, 640, 40), "forestgreen")\n    hero.draw()\n`,
+  check: `
+def check():
+    f, err = sim(r, 48, lambda i: ["right"])
+    if err: return False, err
+    names = [c[1] for fr in f for c in fr if c[0] == "img"]
+    if "hero_walk" not in names or "hero" not in names:
+        return False, 'While walking, switch between "hero" and "hero_walk".'
+    changes = sum(1 for i in range(len(names) - 1) if names[i] != names[i + 1])
+    if changes < 3 or changes > 10:
+        return False, f"The picture switched {changes} times in 48 frames. Switch every 8 frames: (frame // 8) % 2"
+    f, err = sim(r, 20)
+    if [c[1] for c in f[-1] if c[0] == "img"] != ["hero"]:
+        return False, 'When standing still, use hero.image = "hero"'
+    return True, "Pixel is walking! 🚶 Animation is just switching pictures."
+`,
+  hints: ["if moving: ... else: hero.image = \"hero\"", 'if (frame // 8) % 2 == 0: hero.image = "hero_walk" else: hero.image = "hero"', '    if moving:\n        if (frame // 8) % 2 == 0:\n            hero.image = "hero_walk"\n        else:\n            hero.image = "hero"\n    else:\n        hero.image = "hero"'],
+},
+{
+  id: "ai", world: 8, title: "Enemy AI", type: "code", mode: "game",
+  story: "A bat is hunting Pixel! Give it a brain.",
+  learn: `<p>The simplest game AI: compare positions and step toward the target. If the bat is left of Pixel, move right...</p>`,
+  task: `Make the bat chase the hero at speed 2: move its x toward <code>hero.x</code> and its y toward <code>hero.y</code>. If it catches Pixel, play <code>sounds.hit</code> and set <code>caught = True</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nhero = Actor("hero", (100, 400))\nbat = Actor("bat", (600, 60))\ncaught = False\n\ndef update():\n    global caught\n    if keyboard.left:\n        hero.x -= 4\n    if keyboard.right:\n        hero.x += 4\n    if keyboard.up:\n        hero.y -= 4\n    if keyboard.down:\n        hero.y += 4\n    # bat brain goes here\n\ndef draw():\n    screen.fill("midnightblue")\n    hero.draw()\n    bat.draw()\n    if caught:\n        screen.draw.text("CAUGHT!", center=(320, 240), fontsize=64, color="red")\n`,
+  check: `
+def check():
+    ns["hero"].pos = (100, 400); ns["bat"].pos = (600, 60)
+    d0 = ns["bat"].distance_to(ns["hero"])
+    f, err = sim(r, 60)
+    if err: return False, err
+    d1 = ns["bat"].distance_to(ns["hero"])
+    if d0 - d1 < 150:
+        return False, "The bat should move toward Pixel (2 pixels left/right AND up/down each frame)."
+    if d0 - d1 > 260:
+        return False, "The bat is too fast! Use a speed of 2."
+    ns["bat"].pos = ns["hero"].pos; ns["caught"] = False
+    f, err = sim(r, 1)
+    if not ns["caught"]:
+        return False, "When the bat touches Pixel, set caught = True."
+    return True, "Spooky smart bat! 🦇 Can you dodge it?"
+`,
+  hints: ["if bat.x < hero.x: bat.x += 2", "Do the same for the other 3 directions, then check bat.colliderect(hero).", "    if bat.x < hero.x:\n        bat.x += 2\n    if bat.x > hero.x:\n        bat.x -= 2\n    if bat.y < hero.y:\n        bat.y += 2\n    if bat.y > hero.y:\n        bat.y -= 2\n    if bat.colliderect(hero):\n        caught = True\n        sounds.hit.play()"],
+},
+{
+  id: "timers", world: 8, title: "Timers & Waves", type: "code", mode: "game",
+  story: "Slimes appear every second, and you only have 30 seconds!",
+  learn: `<p><code>clock.schedule_interval(spawn, 1.0)</code> calls <code>spawn()</code> every 1 second. <code>clock.schedule(func, 3)</code> calls it once, after 3 seconds.</p>`,
+  task: `1. Finish <code>spawn()</code>: add a slime at a random x and y = 0 to <code>slimes</code><br>2. Finish <code>tick()</code>: subtract 1 from <code>time_left</code><br>3. Schedule both to run every 1 second<br>4. Draw <code>Time: N</code>`,
+  starter: `import random\nWIDTH = 640\nHEIGHT = 480\nslimes = []\ntime_left = 30\n\ndef spawn():\n    pass   # add a slime at the top\n\ndef tick():\n    pass   # one less second\n\n# schedule spawn and tick here\n\ndef update():\n    for s in slimes:\n        s.y += 1\n\ndef draw():\n    screen.fill("darkslategray")\n    for s in slimes:\n        s.draw()\n`,
+  check: `
+def check():
+    f, err = sim(r, 185)
+    if err: return False, err
+    if len(ns["slimes"]) < 3:
+        return False, f"After 3 seconds there should be 3 slimes, but there are {len(ns['slimes'])}. Use clock.schedule_interval(spawn, 1.0)"
+    if ns["time_left"] != 27:
+        return False, f"After 3 seconds time_left should be 27, but it's {ns['time_left']}. Schedule tick every 1 second too (and use global time_left)."
+    if not any("time" in t and "27" in t for t in texts(f[-1])):
+        return False, 'Draw the time: screen.draw.text("Time: " + str(time_left), (10, 10))'
+    return True, "⏱️ Timers running! Waves of slimes incoming."
+`,
+  hints: ['def spawn():\n    slimes.append(Actor("slime", (random.randint(20, 620), 0)))', "def tick():\n    global time_left\n    time_left -= 1", "clock.schedule_interval(spawn, 1.0)\nclock.schedule_interval(tick, 1.0)"],
+},
+{
+  id: "camera", world: 8, title: "Scrolling Camera", type: "code", mode: "game",
+  story: "This world is 3000 pixels wide, much bigger than the screen! The camera has to follow Pixel.",
+  learn: `<p>Keep things in <b>world</b> positions. Draw them at <code>world_x - camera_x</code>. To keep Pixel in the middle: <code>camera_x = hero_x - WIDTH / 2</code>.</p>
+<p>Don't let the camera go past the edges of the world: between 0 and <code>WORLD_WIDTH - WIDTH</code>.</p>`,
+  task: `In update: make the camera follow the hero, and keep <code>camera_x</code> between 0 and <code>WORLD_WIDTH - WIDTH</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nWORLD_WIDTH = 3000\nhero = Actor("hero")\nhero_x = 100\ncamera_x = 0\ntrees = [i * 250 + 120 for i in range(12)]\n\ndef update():\n    global hero_x, camera_x\n    if keyboard.left:\n        hero_x -= 6\n    if keyboard.right:\n        hero_x += 6\n    hero_x = max(16, min(WORLD_WIDTH - 16, hero_x))\n    # camera follows the hero here\n\ndef draw():\n    screen.fill("skyblue")\n    screen.draw.filled_rect(Rect(0, 440, WIDTH, 40), "forestgreen")\n    for tx in trees:\n        screen.draw.filled_rect(Rect(tx - camera_x, 360, 20, 80), "saddlebrown")\n        screen.draw.filled_circle((tx - camera_x + 10, 350), 40, "darkgreen")\n    hero.midbottom = (hero_x - camera_x, 440)\n    hero.draw()\n`,
+  check: `
+def check():
+    f, err = sim(r, 300, lambda i: ["right"])
+    if err: return False, err
+    x = imgs(f[-1], "hero")[0][0]
+    if abs(x - 320) > 10:
+        return False, f"After walking right, Pixel should stay in the middle of the screen (x = 320), but is at {x:.0f}. camera_x = hero_x - WIDTH / 2"
+    f, err = sim(r, 400, lambda i: ["left"])
+    if ns["camera_x"] < 0:
+        return False, "The camera went past the left edge. Keep camera_x at least 0."
+    f, err = sim(r, 600, lambda i: ["right"])
+    if ns["camera_x"] > ns["WORLD_WIDTH"] - ns["WIDTH"]:
+        return False, "The camera went past the right edge. Keep camera_x at most WORLD_WIDTH - WIDTH."
+    return True, "The camera follows Pixel through a huge world! 🎥"
+`,
+  hints: ["camera_x = hero_x - WIDTH / 2", "Then: if camera_x < 0: camera_x = 0", "    camera_x = hero_x - WIDTH / 2\n    if camera_x < 0:\n        camera_x = 0\n    if camera_x > WORLD_WIDTH - WIDTH:\n        camera_x = WORLD_WIDTH - WIDTH"],
+},
+{
+  id: "particles", world: 8, title: "Particles & Juice", type: "code", mode: "game",
+  story: "Pros call it 'juice': little effects that make a game feel awesome. Make an explosion!",
+  learn: `<p>A particle is a tiny dot with its own speed and a <code>life</code> that counts down. Lots of them = an explosion. <code>random.uniform(-4, 4)</code> gives a random decimal number.</p>`,
+  task: `1. Finish <code>explode(x, y)</code>: add 30 Particles at x, y<br>2. In update: update every particle, then remove dead ones (<code>life &lt;= 0</code>) with a list comprehension<br>(SPACE explodes in the middle. Bonus: clicking explodes where you click!)`,
+  starter: `import random\nWIDTH = 640\nHEIGHT = 480\n\nclass Particle:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n        self.vx = random.uniform(-4, 4)\n        self.vy = random.uniform(-6, 2)\n        self.life = 40\n\n    def update(self):\n        self.x += self.vx\n        self.y += self.vy\n        self.vy += 0.2\n        self.life -= 1\n\n    def draw(self):\n        screen.draw.filled_circle((self.x, self.y), self.life / 8, "orange")\n\nparticles = []\n\ndef explode(x, y):\n    sounds.explode.play()\n    # add 30 particles here\n\ndef on_key_down(key):\n    if key == keys.SPACE:\n        explode(320, 240)\n\ndef on_mouse_down(pos):\n    explode(pos[0], pos[1])\n\ndef update():\n    global particles\n    # update each particle, then remove the dead ones\n\ndef draw():\n    screen.fill("black")\n    for p in particles:\n        p.draw()\n`,
+  check: `
+def check():
+    f, err = sim(r, 1, presses=lambda i: ["space"])
+    if err: return False, err
+    if len(ns["particles"]) < 30:
+        return False, f"SPACE should make 30 particles, but there are {len(ns['particles'])}. Loop 30 times: particles.append(Particle(x, y))"
+    if count(f[-1], "fcircle") < 30:
+        return False, "Draw the particles."
+    x0 = ns["particles"][0].x
+    f, err = sim(r, 5)
+    if ns["particles"] and ns["particles"][0].x == x0 and ns["particles"][0].vx != 0:
+        return False, "Particles should move: call p.update() for each one in update()."
+    f, err = sim(r, 60)
+    if ns["particles"]:
+        return False, "Dead particles should be removed: particles = [p for p in particles if p.life > 0]"
+    return True, "💥 BOOM! That's juice. Try clicking the screen!"
+`,
+  hints: ["for i in range(30):\n        particles.append(Particle(x, y))", "for p in particles:\n        p.update()", "    particles = [p for p in particles if p.life > 0]"],
+},
+{
+  id: "brain-states", world: 8, title: "Brain Scan: States", type: "predict", mode: "console",
+  story: "A state that flips every 10 frames. What happens after 25?",
+  learn: `<p><code>frame % 10 == 0</code> is True when frame is 10, 20, 30... <code>%</code> is the remainder.</p>`,
+  task: `What does this print?`,
+  starter: `frame = 0\nstate = "menu"\nfor i in range(25):\n    frame += 1\n    if frame % 10 == 0:\n        if state == "menu":\n            state = "play"\n        else:\n            state = "menu"\nprint(state, frame % 10)\n`,
+  choices: ["play 5", "menu 5", "menu 0", "play 25"], answer: 1,
+  explain: "The state flips at frame 10 (to play) and frame 20 (back to menu). At the end frame is 25, and 25 % 10 = 5.",
+  hints: ["When is frame % 10 == 0?", "Two flips: at 10 and at 20.", "25 divided by 10 leaves a remainder of 5."],
+},
+{
+  id: "platformer", world: 8, title: "Platformer Project", type: "code", mode: "game",
+  story: "Put it all together: a 2-level platformer with coins and a door to the next level!",
+  learn: `<p>The moving, jumping and wall code is done. You build the levels and the goals. <code>load_level(n)</code> reads a text map and builds everything for that level.</p>`,
+  task: `1. Finish <code>load_level(n)</code>: read <code>LEVELS[n]</code>. <code>#</code> → a <code>Rect</code> in <code>walls</code>, <code>o</code> → a coin Actor (centered in its tile) in <code>coins</code>, <code>D</code> → move <code>door</code> there, <code>P</code> → move <code>hero</code> there.<br>2. Coins: touching one adds 1 to score and removes it.<br>3. Door: go to the next level (<code>level_num += 1</code> then <code>load_level(level_num)</code>). After the last level, set <code>won = True</code>.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nTILE = 32\nLEVELS = [\n    ["####################",\n     "#..................#",\n     "#..................#",\n     "#..............o..D#",\n     "#.............######",\n     "#..........o.......#",\n     "#.......#####......#",\n     "#..o...............#",\n     "#.#####............#",\n     "#.........o........#",\n     "#.......#######....#",\n     "#..................#",\n     "#P....o......o.....#",\n     "####################",\n     "####################"],\n    ["####################",\n     "#D.................#",\n     "###................#",\n     "#....o.............#",\n     "#..#####...........#",\n     "#..........o.......#",\n     "#........######....#",\n     "#..o...............#",\n     "#.....######.......#",\n     "#...............o..#",\n     "#..........#####...#",\n     "#..................#",\n     "#.....o.........o.P#",\n     "####################",\n     "####################"],\n]\nlevel_num = 0\nwalls = []\ncoins = []\ndoor = Actor("door")\nhero = Actor("hero")\nvy = 0\non_ground = False\nscore = 0\nwon = False\n\ndef load_level(n):\n    global walls, coins\n    walls = []\n    coins = []\n    # read LEVELS[n] here\n\nload_level(0)\n\ndef update():\n    global vy, on_ground, score, level_num, won\n    if won:\n        return\n    dx = 0\n    if keyboard.left:\n        dx = -4\n    if keyboard.right:\n        dx = 4\n    hero.x += dx\n    for w in walls:\n        if hero.colliderect(w):\n            hero.x -= dx\n            break\n    if keyboard.up and on_ground:\n        vy = -11\n        sounds.jump.play()\n    vy = min(vy + 0.5, 12)\n    hero.y += vy\n    on_ground = False\n    for w in walls:\n        if hero.colliderect(w):\n            if vy > 0:\n                hero.bottom = w.top\n                on_ground = True\n            else:\n                hero.top = w.bottom\n            vy = 0\n            break\n    # collect coins here\n    # door: next level, or won = True after the last one\n\ndef draw():\n    screen.fill("skyblue")\n    for w in walls:\n        screen.blit("block", w.topleft)\n    for c in coins:\n        c.draw()\n    door.draw()\n    hero.draw()\n    screen.draw.text("Score: " + str(score), (40, 40))\n    if won:\n        screen.draw.text("YOU WIN!", center=(320, 240), fontsize=80, color="gold")\n`,
+  check: `
+def check():
+    def tiles(n, ch):
+        return [(c, r) for r, line in enumerate(ns["LEVELS"][n]) for c, x in enumerate(line) if x == ch]
+    v, o, e = capture(ns["load_level"], 0)
+    if e: return False, e
+    if len(ns["walls"]) != len(tiles(0, "#")):
+        return False, f"Level 1 should have {len(tiles(0, '#'))} walls, you made {len(ns['walls'])}. Add Rect(col * TILE, row * TILE, TILE, TILE) for each #"
+    if len(ns["coins"]) != len(tiles(0, "o")):
+        return False, f"Level 1 should have {len(tiles(0, 'o'))} coins, you made {len(ns['coins'])}."
+    pc, pr = tiles(0, "P")[0]; dc, dr = tiles(0, "D")[0]
+    if ns["hero"].distance_to((pc * 32 + 16, pr * 32 + 16)) > 2:
+        return False, "Put the hero at the P tile: hero.pos = (col * TILE + 16, row * TILE + 16)"
+    if ns["door"].distance_to((dc * 32 + 16, dr * 32 + 16)) > 2:
+        return False, "Put the door at the D tile."
+    s0, n0 = ns["score"], len(ns["coins"])
+    ns["hero"].pos = ns["coins"][0].pos; ns["vy"] = 0
+    f, err = sim(r, 1)
+    if err: return False, err
+    if ns["score"] != s0 + 1 or len(ns["coins"]) != n0 - 1:
+        return False, "Touching a coin should add 1 to score and remove the coin (loop over coins[:])."
+    ns["level_num"] = 0
+    ns["hero"].pos = ns["door"].pos; ns["vy"] = 0
+    f, err = sim(r, 1)
+    if err: return False, err
+    if ns["level_num"] != 1 or len(ns["coins"]) != len(tiles(1, "o")):
+        return False, "Touching the door should go to the next level: level_num += 1, then load_level(level_num)"
+    ns["hero"].pos = ns["door"].pos; ns["vy"] = 0
+    f, err = sim(r, 1)
+    if not ns["won"]:
+        return False, "Touching the door on the LAST level should set won = True (check: if level_num == len(LEVELS) - 1)."
+    return True, "A real 2-level platformer! Design a 3rd level in LEVELS! 🏆"
+`,
+  hints: ['In load_level: for row, line in enumerate(LEVELS[n]): for col, ch in enumerate(line): then if ch == "#": walls.append(Rect(col * TILE, row * TILE, TILE, TILE)), and so on.', 'Coins: for c in coins[:]: if hero.colliderect(c): coins.remove(c); score += 1; sounds.coin.play()', 'Door:\n    if hero.colliderect(door):\n        if level_num < len(LEVELS) - 1:\n            level_num += 1\n            load_level(level_num)\n        else:\n            won = True\n            sounds.win.play()'],
+},
+{
+  id: "boss8", world: 8, title: "BOSS: Your Own Game", type: "code", mode: "game", boss: true,
+  story: "👾 STUDIO BOSS! No starter code. Design and build your own game from scratch, like a real game developer.",
+  learn: `<p>Your game must have:</p><ul><li>✅ <code>draw()</code> and <code>update()</code></li><li>✅ controls (keyboard or on_key_down)</li><li>✅ at least one <code>class</code></li><li>✅ a list of things</li><li>✅ collisions (<code>colliderect</code>)</li><li>✅ a <code>score</code> that changes</li><li>✅ a way to win or lose, with text on screen</li></ul>
+<p>Plan it first! What does the player do? What's the goal? What's the danger?</p>`,
+  task: `Build your own game. Press RUN and the checker will play it for 30 seconds.`,
+  starter: `# 👾 Your game. Your rules.\n# 1. What does the player control?\n# 2. How do you score?\n# 3. How do you win or lose?\n\nWIDTH = 640\nHEIGHT = 480\n\n`,
   check: `
 def check():
     missing = []
-    if not callable(ns.get("update")): missing.append("an update() function")
-    if not uses("key_down"): missing.append("arrow key controls with key_down()")
-    if not uses("score"): missing.append("a score variable")
-    if not uses("if"): missing.append("an if")
-    if not (uses("for") or uses("while")): missing.append("a loop (for or while)")
-    if not uses("draw_text"): missing.append("text on screen (draw_text)")
+    if not callable(ns.get("draw")): missing.append("def draw()")
+    if not callable(ns.get("update")): missing.append("def update()")
+    if not (uses("keyboard") or uses("on_key_down")): missing.append("controls (keyboard or on_key_down)")
+    if not uses("class"): missing.append("a class")
+    if not (uses("append") or "[" in code): missing.append("a list")
+    if not uses("colliderect"): missing.append("collisions (colliderect)")
+    if not uses("score"): missing.append("a score")
     if missing:
         return False, "Your game still needs: " + ", ".join(missing)
+    keys_ = ["left", "right", "up", "down", "space"]
     start = ns.get("score")
-    keys = ["left", "right", "up", "down", "space"]
-    f, err = sim(r, 900, lambda i: [keys[(i // 15) % 5]])
+    f, err = sim(r, 1800, lambda i: [keys_[(i // 20) % 5]], lambda i: ["space"] if i % 30 == 0 else [])
     if err: return False, "Your game crashed while I played it: " + err
-    if not any(f):
-        return False, "Your update() doesn't draw anything."
+    if not any(f): return False, "draw() doesn't draw anything."
     if ns.get("score") == start:
-        f, err = sim(r, 900, lambda i: [random.choice(keys)])
+        f, err = sim(r, 1800, lambda i: [random.choice(keys_)], lambda i: ["space"] if random.random() < 0.05 else [])
+        if err: return False, "Your game crashed while I played it: " + err
         if ns.get("score") == start:
-            return False, "I played for 60 seconds, but score never changed. Make score go up (or down) when something happens, and use global score."
-    return True, "👑 YOU BEAT CODE QUEST! You built a game from scratch in real Python. You're not a beginner anymore. You're a coder."
+            return False, "I played your game for a minute, but score never changed. Make score change when something happens (and use global score)."
+    return True, "👾 BOSS DEFEATED! You designed and built a complete game from scratch. You're a game developer now. 🎮 Download it!"
 `,
-  hints: ["Start from Coin Catcher or Dodge the Rocks and change it into something new.", "Use global for every variable update() changes, and draw_text for the score.", 'Simple plan: catch falling coins, score += 1 per catch, win at 20 with draw_text("YOU WIN!", ...). Use a for loop over a list of coins.'],
+  hints: ["Start small! Get a player moving first, then add one thing at a time and RUN often.", "Reuse ideas: a class for enemies (World 7), a list of coins, colliderect for catching, a state variable for game over.", "Idea: 'Gem Rush'. class Gem falls from the top, the player catches gems (score += 1), slimes fall too (touch one = game over), state = \"over\" shows GAME OVER and the score."],
+},
+// ======================================================================= WORLD 9: 3D DIMENSION
+{
+  id: "trig", world: 9, title: "Circles with Sin & Cos", type: "code", mode: "game",
+  story: "Welcome to the 3D Dimension! First, a secret weapon of game math: sine and cosine.",
+  learn: `<p><code>math.cos(angle)</code> and <code>math.sin(angle)</code> turn an angle into a direction. A point on a circle:</p>
+<pre>x = cx + radius * math.cos(angle)
+y = cy + radius * math.sin(angle)</pre>
+<p>Angles are in <b>radians</b>: a full circle is <code>2 * math.pi</code> (about 6.28).</p>`,
+  warmup: { text: "Run it: the coin orbits! Change <code>150</code> to <code>50</code>, then <code>0.05</code> to <code>0.2</code>.", code: 'import math\nWIDTH = 640\nHEIGHT = 480\nangle = 0\ncoin = Actor("coin")\n\ndef update():\n    global angle\n    angle += 0.05\n\ndef draw():\n    screen.fill("black")\n    coin.x = 320 + 150 * math.cos(angle)\n    coin.y = 240 + 150 * math.sin(angle)\n    coin.draw()\n' },
+  task: `Draw 12 gems evenly around a circle of radius 180, centered at (320, 240). The angle for gem number i is <code>i * 2 * math.pi / 12</code>.`,
+  starter: `import math\nWIDTH = 640\nHEIGHT = 480\ngem = Actor("gem")\n\ndef draw():\n    screen.fill("black")\n    # loop 12 times: move the gem to its spot on the circle and draw it\n`,
+  check: `
+def check():
+    f, err = sim(r, 1)
+    if err: return False, err
+    g = imgs(f[-1], "gem")
+    if len(g) != 12:
+        return False, f"Draw 12 gems (you drew {len(g)}). Loop 12 times, moving gem and calling gem.draw() each time."
+    ds = [math.hypot(x - 320, y - 240) for x, y in g]
+    if any(abs(d - 180) > 3 for d in ds):
+        return False, "Every gem should be 180 pixels from the center: x = 320 + 180 * math.cos(angle)"
+    angs = sorted(math.degrees(math.atan2(y - 240, x - 320)) % 360 for x, y in g)
+    gaps = [(angs[(i + 1) % 12] - angs[i]) % 360 for i in range(12)]
+    if any(abs(gp - 30) > 2 for gp in gaps):
+        return False, "Space them evenly: angle = i * 2 * math.pi / 12"
+    return True, "A perfect circle of gems! 💎 Sin and cos power ALL 3D graphics."
+`,
+  hints: ["for i in range(12):", "angle = i * 2 * math.pi / 12, then set gem.x and gem.y with cos and sin.", "    for i in range(12):\n        angle = i * 2 * math.pi / 12\n        gem.x = 320 + 180 * math.cos(angle)\n        gem.y = 240 + 180 * math.sin(angle)\n        gem.draw()"],
+},
+{
+  id: "orbit", world: 9, title: "Solar System", type: "code", mode: "game",
+  story: "A planet orbits the sun. A moon orbits the planet!",
+  learn: `<p>The moon's circle is centered on the <b>planet</b>, not the sun. Work out the planet's x and y first, then use them for the moon.</p>`,
+  task: `Draw a <code>"dodgerblue"</code> planet (radius 15) orbiting 150 away from the sun at <code>planet_angle</code>, and a <code>"lightgray"</code> moon (radius 6) orbiting 40 away from the planet at <code>moon_angle</code>.`,
+  starter: `import math\nWIDTH = 640\nHEIGHT = 480\nplanet_angle = 0\nmoon_angle = 0\n\ndef update():\n    global planet_angle, moon_angle\n    planet_angle += 0.02\n    moon_angle += 0.1\n\ndef draw():\n    screen.fill("black")\n    screen.draw.filled_circle((320, 240), 40, "gold")\n    # planet: 150 away from the sun\n    # moon: 40 away from the planet\n`,
+  check: `
+def check():
+    f, err = sim(r, 60)
+    if err: return False, err
+    pts = []
+    for c in (f[0], f[30], f[59]):
+        pl = [x for x in c if x[0] == "fcircle" and x[4] == "rgb(30,144,255)"]
+        mo = [x for x in c if x[0] == "fcircle" and x[4] == "rgb(211,211,211)"]
+        if not pl: return False, 'Draw the planet: screen.draw.filled_circle((px, py), 15, "dodgerblue")'
+        if not mo: return False, 'Draw the moon in "lightgray".'
+        px, py, mx, my = pl[0][1], pl[0][2], mo[0][1], mo[0][2]
+        if abs(math.hypot(px - 320, py - 240) - 150) > 2: return False, "The planet should be 150 from the sun: px = 320 + 150 * math.cos(planet_angle)"
+        if abs(math.hypot(mx - px, my - py) - 40) > 2: return False, "The moon should be 40 from the PLANET: mx = px + 40 * math.cos(moon_angle)"
+        pts.append((px, py))
+    if math.hypot(pts[0][0] - pts[2][0], pts[0][1] - pts[2][1]) < 5:
+        return False, "The planet should move around the sun."
+    return True, "A working solar system! 🪐 Circles inside circles."
+`,
+  hints: ["px = 320 + 150 * math.cos(planet_angle) and py = 240 + 150 * math.sin(planet_angle)", "mx = px + 40 * math.cos(moon_angle) (same idea for my)", '    px = 320 + 150 * math.cos(planet_angle)\n    py = 240 + 150 * math.sin(planet_angle)\n    screen.draw.filled_circle((px, py), 15, "dodgerblue")\n    mx = px + 40 * math.cos(moon_angle)\n    my = py + 40 * math.sin(moon_angle)\n    screen.draw.filled_circle((mx, my), 6, "lightgray")'],
+},
+{
+  id: "project", world: 9, title: "Into 3D: Perspective", type: "code", mode: "game",
+  story: "How do you draw 3D on a flat screen? Far things look smaller, and closer to the middle!",
+  learn: `<p>A 3D point has x, y and <b>z</b> (how far away). To put it on screen, divide by z:</p>
+<pre>sx = 320 + x * FOV / z
+sy = 240 + y * FOV / z</pre>
+<p>Double the distance and it's half as far from the middle. That's perspective!</p>`,
+  task: `Write <code>project(x, y, z)</code> that <b>returns</b> the screen position <code>(sx, sy)</code>. Then watch the starfield fly at you!`,
+  starter: `import random\nWIDTH = 640\nHEIGHT = 480\nFOV = 300\n\ndef project(x, y, z):\n    pass   # return the screen position (sx, sy)\n\nstars = []\nfor i in range(150):\n    stars.append([random.uniform(-400, 400), random.uniform(-300, 300), random.uniform(1, 600)])\n\ndef update():\n    for s in stars:\n        s[2] -= 4\n        if s[2] < 1:\n            s[2] = 600\n\ndef draw():\n    screen.fill("black")\n    for s in stars:\n        sx, sy = project(s[0], s[1], s[2])\n        size = min(6, max(1, 600 / s[2]))\n        screen.draw.filled_circle((sx, sy), size, "white")\n`,
+  check: `
+def check():
+    fn = ns.get("project")
+    tests = [((0, 0, 100), (320, 240)), ((100, 50, 300), (420, 290)), ((-60, 0, 150), (200, 240)), ((200, -100, 600), (420, 190))]
+    for args, want in tests:
+        v, o, e = capture(fn, *args)
+        if e: return False, e
+        if v is None: return False, "project() needs to return (sx, sy)."
+        try:
+            sx, sy = v
+        except Exception:
+            return False, "Return two numbers: return sx, sy"
+        if abs(sx - want[0]) > 0.5 or abs(sy - want[1]) > 0.5:
+            return False, f"project{args} should give {want}, but gave ({sx:.0f}, {sy:.0f}). sx = 320 + x * FOV / z"
+    f, err = sim(r, 2)
+    if err: return False, err
+    return True, "Warp speed! ✨ You just did real 3D math."
+`,
+  hints: ["sx = 320 + x * FOV / z", "sy = 240 + y * FOV / z, then return sx, sy", "    sx = 320 + x * FOV / z\n    sy = 240 + y * FOV / z\n    return sx, sy"],
+},
+{
+  id: "cube", world: 9, title: "Wireframe Cube", type: "code", mode: "game",
+  story: "Your first 3D object: a cube made of lines!",
+  learn: `<p>A cube has 8 corners (<code>POINTS</code>) and 12 edges. Each edge is a pair of corner numbers, like <code>(0, 1)</code>. Project every corner, then draw a line for every edge.</p>`,
+  task: `In draw(): make a list <code>screen_points</code> of all 8 projected corners. Then for each <code>(a, b)</code> in <code>EDGES</code>, draw a <code>"limegreen"</code> line from point a to point b.`,
+  starter: `WIDTH = 640\nHEIGHT = 480\nFOV = 300\nDIST = 400\n\nPOINTS = [(-100, -100, -100), (100, -100, -100), (100, 100, -100), (-100, 100, -100),\n          (-100, -100, 100), (100, -100, 100), (100, 100, 100), (-100, 100, 100)]\nEDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]\n\ndef project(x, y, z):\n    z = z + DIST\n    return 320 + x * FOV / z, 240 + y * FOV / z\n\ndef draw():\n    screen.fill("black")\n    screen_points = []\n    # project each point, then draw each edge\n`,
+  check: `
+def check():
+    f, err = sim(r, 1)
+    if err: return False, err
+    ls = [c for c in f[-1] if c[0] == "line"]
+    if len(ls) != 12:
+        return False, f"Draw 12 lines, one per edge (you drew {len(ls)})."
+    def pr(p):
+        z = p[2] + 400
+        return (320 + p[0] * 300 / z, 240 + p[1] * 300 / z)
+    want = sorted(tuple(sorted([tuple(round(v) for v in pr(ns["POINTS"][a])), tuple(round(v) for v in pr(ns["POINTS"][b]))])) for a, b in ns["EDGES"])
+    got = sorted(tuple(sorted([(round(c[1]), round(c[2])), (round(c[3]), round(c[4]))])) for c in ls)
+    if got != want:
+        return False, "The lines don't match the edges. Use screen_points[a] and screen_points[b] for each (a, b) in EDGES."
+    return True, "A 3D cube! 🧊 It looks 3D because the back is smaller than the front."
+`,
+  hints: ["for p in POINTS:\n        screen_points.append(project(p[0], p[1], p[2]))", 'for a, b in EDGES:\n        screen.draw.line(screen_points[a], screen_points[b], "limegreen")', '    for p in POINTS:\n        screen_points.append(project(p[0], p[1], p[2]))\n    for a, b in EDGES:\n        screen.draw.line(screen_points[a], screen_points[b], "limegreen")'],
+},
+{
+  id: "rotate", world: 9, title: "Spin It!", type: "code", mode: "game",
+  story: "Make the cube spin!",
+  learn: `<p>To turn a point around the up-down axis (y) by an angle:</p>
+<pre>new_x = x * math.cos(a) - z * math.sin(a)
+new_z = x * math.sin(a) + z * math.cos(a)</pre>
+<p>y doesn't change. Turn every corner, then project it.</p>`,
+  task: `Write <code>rotate_y(x, y, z, a)</code> that returns the turned point <code>(new_x, y, new_z)</code>. The cube already uses it and <code>angle</code> grows every frame.`,
+  starter: `import math\nWIDTH = 640\nHEIGHT = 480\nFOV = 300\nDIST = 400\nangle = 0\n\nPOINTS = [(-100, -100, -100), (100, -100, -100), (100, 100, -100), (-100, 100, -100),\n          (-100, -100, 100), (100, -100, 100), (100, 100, 100), (-100, 100, 100)]\nEDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]\n\ndef rotate_y(x, y, z, a):\n    return x, y, z   # turn the point here!\n\ndef project(x, y, z):\n    z = z + DIST\n    return 320 + x * FOV / z, 240 + y * FOV / z\n\ndef update():\n    global angle\n    angle += 0.02\n\ndef draw():\n    screen.fill("black")\n    pts = []\n    for p in POINTS:\n        x, y, z = rotate_y(p[0], p[1], p[2], angle)\n        pts.append(project(x, y, z))\n    for a, b in EDGES:\n        screen.draw.line(pts[a], pts[b], "limegreen")\n`,
+  check: `
+def check():
+    fn = ns.get("rotate_y")
+    tests = [((100, 5, 0, math.pi / 2), (0, 5, 100)), ((0, 0, 100, math.pi / 2), (-100, 0, 0)), ((50, -7, 20, 0), (50, -7, 20)), ((100, 0, 0, math.pi), (-100, 0, 0))]
+    for args, want in tests:
+        v, o, e = capture(fn, *args)
+        if e: return False, e
+        try:
+            x, y, z = v
+        except Exception:
+            return False, "rotate_y should return three numbers: return new_x, y, new_z"
+        if abs(x - want[0]) > 0.01 or abs(y - want[1]) > 0.01 or abs(z - want[2]) > 0.01:
+            return False, f"rotate_y{tuple(round(a, 2) for a in args)} should be about {want}, but gave ({x:.1f}, {y:.1f}, {z:.1f})."
+    f, err = sim(r, 30)
+    if err: return False, err
+    return True, "It spins! 🌀 You built a 3D engine from scratch."
+`,
+  hints: ["new_x = x * math.cos(a) - z * math.sin(a)", "new_z = x * math.sin(a) + z * math.cos(a), then return new_x, y, new_z", "    new_x = x * math.cos(a) - z * math.sin(a)\n    new_z = x * math.sin(a) + z * math.cos(a)\n    return new_x, y, new_z"],
+},
+{
+  id: "brain-3d", world: 9, title: "Brain Scan: Perspective", type: "predict", mode: "console",
+  story: "Two things, same x, different distance. Where does each show up?",
+  learn: `<p>Bigger z = farther away = closer to the middle (320).</p>`,
+  task: `What does this print?`,
+  starter: `FOV = 300\n\ndef project(x, z):\n    return 320 + x * FOV / z\n\nprint(project(100, 300), project(100, 600))\n`,
+  choices: ["420.0 370.0", "420.0 470.0", "370.0 420.0", "420.0 420.0"], answer: 0,
+  explain: "100 × 300 / 300 = 100, so 420. 100 × 300 / 600 = 50, so 370. Twice as far = half as far from the middle.",
+  hints: ["Work out 100 * 300 / 300 first.", "Then 100 * 300 / 600.", "Add each to 320."],
+},
+{
+  id: "ray-cast", world: 9, title: "Raycasting 1: Rays", type: "code", mode: "game",
+  story: "In 1992, Wolfenstein 3D used a trick called raycasting to fake 3D. You're going to build it!",
+  learn: `<p>The world is a 2D map. To see how far a wall is in some direction, walk a tiny step at a time until you're inside a wall:</p>
+<pre>x = x + math.cos(angle) * 0.02
+y = y + math.sin(angle) * 0.02</pre>
+<p><code>MAP[int(y)][int(x)]</code> tells you which tile you're on.</p>`,
+  task: `Write <code>cast(angle)</code>: start at <code>(px, py)</code>, step 0.02 at a time in that direction until you reach a <code>"#"</code>, and return how far you went.`,
+  starter: `import math\nWIDTH = 640\nHEIGHT = 480\nMAP = [\n    "##########",\n    "#........#",\n    "#..##....#",\n    "#........#",\n    "#....#...#",\n    "#....#...#",\n    "#........#",\n    "#.##.....#",\n    "#........#",\n    "##########",\n]\npx, py = 1.5, 1.5\nangle = 0.6\n\ndef cast(angle):\n    x, y = px, py\n    dist = 0\n    # step until you hit a wall, then return dist\n    return dist\n\ndef update():\n    global angle\n    angle += 0.01\n\ndef draw():\n    screen.fill("black")\n    for r, line in enumerate(MAP):\n        for c, ch in enumerate(line):\n            if ch == "#":\n                screen.draw.filled_rect(Rect(120 + c * 40, 40 + r * 40, 39, 39), "steelblue")\n    for i in range(40):\n        a = angle - 0.5 + i / 40\n        d = cast(a)\n        end = (120 + (px + math.cos(a) * d) * 40, 40 + (py + math.sin(a) * d) * 40)\n        screen.draw.line((120 + px * 40, 40 + py * 40), end, "gold")\n    screen.draw.filled_circle((120 + px * 40, 40 + py * 40), 6, "red")\n`,
+  check: `
+def check():
+    def truth(a, x0, y0):
+        x, y, d = x0, y0, 0
+        while ns["MAP"][int(y)][int(x)] != "#":
+            x += math.cos(a) * 0.005; y += math.sin(a) * 0.005; d += 0.005
+        return d
+    for (x0, y0, a) in ((1.5, 1.5, 0), (1.5, 1.5, math.pi / 2), (1.5, 1.5, 0.6), (6.5, 6.5, 3.5), (8.5, 8.5, 4.0)):
+        ns["px"], ns["py"] = x0, y0
+        v, o, e = capture(ns["cast"], a)
+        if e: return False, e
+        if not isinstance(v, (int, float)):
+            return False, "cast() should return the distance (a number)."
+        t = truth(a, x0, y0)
+        if abs(v - t) > 0.1:
+            return False, f"From ({x0}, {y0}) at angle {a:.2f}, the wall is about {t:.2f} away, but cast returned {v:.2f}. Use a while loop that stops at '#'."
+    ns["px"], ns["py"] = 1.5, 1.5
+    f, err = sim(r, 2)
+    if err: return False, err
+    return True, "Rays! 🔦 Each gold line is a ray finding a wall. Next: turn them into 3D."
+`,
+  hints: ['while MAP[int(y)][int(x)] != "#":', "Inside: x += math.cos(angle) * 0.02, y += math.sin(angle) * 0.02, dist += 0.02", '    while MAP[int(y)][int(x)] != "#":\n        x += math.cos(angle) * 0.02\n        y += math.sin(angle) * 0.02\n        dist += 0.02'],
+},
+{
+  id: "ray-walls", world: 9, title: "Raycasting 2: 3D Walls", type: "code", mode: "game",
+  story: "Now the magic: turn rays into 3D walls!",
+  learn: `<p>For every column of the screen, cast a ray. Close walls are tall, far walls are short: <code>height = 300 / distance</code>.</p>
+<p>Multiply the distance by <code>math.cos(ray - angle)</code> to stop the "fish-eye" bend. Make far walls darker for a 3D look.</p>`,
+  task: `In draw(), for every <code>col</code> from 0 to WIDTH in steps of 4:<br>1. <code>ray = angle - FOV / 2 + FOV * col / WIDTH</code><br>2. <code>d = cast(ray) * math.cos(ray - angle)</code><br>3. <code>h = min(HEIGHT, 300 / d)</code><br>4. Draw a 4-wide wall slice, centered up and down: <code>Rect(col, 240 - h / 2, 4, h)</code>, darker when far.`,
+  starter: `import math\nWIDTH = 640\nHEIGHT = 480\nFOV = 1.0\nMAP = [\n    "##########",\n    "#........#",\n    "#..##....#",\n    "#........#",\n    "#....#...#",\n    "#....#...#",\n    "#........#",\n    "#.##.....#",\n    "#........#",\n    "##########",\n]\npx, py = 1.5, 1.5\nangle = 0.6\n\ndef cast(angle):\n    x, y = px, py\n    dist = 0\n    while MAP[int(y)][int(x)] != "#":\n        x += math.cos(angle) * 0.02\n        y += math.sin(angle) * 0.02\n        dist += 0.02\n    return max(dist, 0.01)\n\ndef update():\n    global angle\n    angle += 0.005\n\ndef draw():\n    screen.fill("black")\n    screen.draw.filled_rect(Rect(0, 0, WIDTH, HEIGHT // 2), "midnightblue")\n    screen.draw.filled_rect(Rect(0, HEIGHT // 2, WIDTH, HEIGHT // 2), "darkslategray")\n    # cast a ray for every column and draw a wall slice\n`,
+  check: `
+def check():
+    f, err = sim(r, 1)
+    if err: return False, err
+    slices = [c for c in f[-1] if c[0] == "frect" and c[3] == 4]
+    if len(slices) < 150:
+        return False, f"Draw a 4-pixel-wide slice for every column ({len(slices)} so far). for col in range(0, WIDTH, 4):"
+    def mid_h():
+        f, err = sim(r, 1)
+        s = [c for c in f[-1] if c[0] == "frect" and c[3] == 4 and 300 <= c[1] <= 340]
+        return s[0][4] if s else 0
+    ns["px"], ns["py"], ns["angle"] = 1.5, 1.5, math.pi
+    near = mid_h()
+    ns["px"], ns["py"], ns["angle"] = 1.5, 8.5, 0.0
+    far = mid_h()
+    if near < 300:
+        return False, "Facing a wall up close, the middle slice should be very tall. h = min(HEIGHT, 300 / d)"
+    if far > 100:
+        return False, "Looking down a long hall, the middle slice should be short."
+    return True, "IT'S 3D!!! 🤯 That's exactly how Wolfenstein 3D worked."
+`,
+  hints: ["for col in range(0, WIDTH, 4):", "Shade: s = max(40, int(255 - d * 30)), color (s, s // 2, s // 3)", "    for col in range(0, WIDTH, 4):\n        ray = angle - FOV / 2 + FOV * col / WIDTH\n        d = cast(ray) * math.cos(ray - angle)\n        h = min(HEIGHT, 300 / d)\n        s = max(40, int(255 - d * 30))\n        screen.draw.filled_rect(Rect(col, 240 - h / 2, 4, h), (s, s // 2, s // 3))"],
+},
+{
+  id: "ray-move", world: 9, title: "Raycasting 3: Walk Around", type: "code", mode: "game",
+  story: "You're inside the maze. Now walk around in it!",
+  learn: `<p>Left/right arrows turn (change <code>angle</code>). Up moves forward in the direction you face. Only move if the new spot isn't a wall.</p>`,
+  task: `In update: left/right turn by 0.05. Up moves forward 0.05: work out <code>nx = px + math.cos(angle) * 0.05</code> and <code>ny</code> the same way, and only move there if <code>MAP[int(ny)][int(nx)] != "#"</code>. (Bonus: down walks backward.)`,
+  starter: `import math\nWIDTH = 640\nHEIGHT = 480\nFOV = 1.0\nMAP = [\n    "##########",\n    "#........#",\n    "#..##....#",\n    "#........#",\n    "#....#...#",\n    "#....#...#",\n    "#........#",\n    "#.##.....#",\n    "#........#",\n    "##########",\n]\npx, py = 1.5, 1.5\nangle = 0.6\n\ndef cast(angle):\n    x, y = px, py\n    dist = 0\n    while MAP[int(y)][int(x)] != "#":\n        x += math.cos(angle) * 0.02\n        y += math.sin(angle) * 0.02\n        dist += 0.02\n    return max(dist, 0.01)\n\ndef update():\n    global px, py, angle\n    # turn and walk here\n\ndef draw():\n    screen.fill("black")\n    screen.draw.filled_rect(Rect(0, 0, WIDTH, HEIGHT // 2), "midnightblue")\n    screen.draw.filled_rect(Rect(0, HEIGHT // 2, WIDTH, HEIGHT // 2), "darkslategray")\n    for col in range(0, WIDTH, 4):\n        ray = angle - FOV / 2 + FOV * col / WIDTH\n        d = cast(ray) * math.cos(ray - angle)\n        h = min(HEIGHT, 300 / d)\n        s = max(40, int(255 - d * 30))\n        screen.draw.filled_rect(Rect(col, 240 - h / 2, 4, h), (s, s // 2, s // 3))\n`,
+  check: `
+def check():
+    ns["px"], ns["py"], ns["angle"] = 1.5, 1.5, 0.0
+    f, err = sim(r, 10, lambda i: ["left"])
+    if err: return False, err
+    if abs(ns["angle"] + 0.5) > 0.01:
+        return False, "Holding left 10 frames should turn angle by -0.5 (0.05 each frame)."
+    f, err = sim(r, 10, lambda i: ["right"])
+    if abs(ns["angle"]) > 0.01:
+        return False, "Right should turn the other way."
+    f, err = sim(r, 20, lambda i: ["up"])
+    if abs(ns["px"] - 2.5) > 0.05:
+        return False, "Holding up 20 frames facing right should move forward 1 tile (0.05 per frame)."
+    f, err = sim(r, 300, lambda i: ["up"])
+    if ns["MAP"][int(ns["py"])][int(ns["px"])] == "#":
+        return False, "You walked into a wall! Only move if MAP[int(ny)][int(nx)] != '#'."
+    if ns["px"] < 8:
+        return False, "Keep walking forward until you reach the wall."
+    return True, "You're walking around inside your own 3D world! 🕶️"
+`,
+  hints: ["if keyboard.left: angle -= 0.05 (and += for right)", "if keyboard.up: nx = px + math.cos(angle) * 0.05, ny = py + math.sin(angle) * 0.05", '    if keyboard.left:\n        angle -= 0.05\n    if keyboard.right:\n        angle += 0.05\n    if keyboard.up:\n        nx = px + math.cos(angle) * 0.05\n        ny = py + math.sin(angle) * 0.05\n        if MAP[int(ny)][int(nx)] != "#":\n            px, py = nx, ny'],
+},
+{
+  id: "final-boss", world: 9, title: "👑 FINAL BOSS: 3D Maze Escape", type: "code", mode: "game", boss: true,
+  story: "The final challenge. Build a complete first-person 3D maze game, from scratch. Design your own maze with an exit. Make it look awesome. Escape!",
+  learn: `<p>Your game must have:</p><ul><li>✅ <code>MAP</code>: your own maze, with an exit tile <code>"E"</code> (it blocks rays like a wall, but walking into it wins!)</li><li>✅ <code>px</code>, <code>py</code>, <code>angle</code> and a raycaster that draws the walls, with the exit in its own color</li><li>✅ turning and walking with the arrow keys, blocked by walls</li><li>✅ <code>won = True</code> when you walk into the E, with <code>sounds.win</code> and a YOU ESCAPED message</li></ul>
+<p>Extras for pros: a timer, a mini-map, coins to collect, a different color for each wall type.</p>`,
+  task: `Build your 3D maze game! The checker will walk up to your exit to make sure you can escape.`,
+  starter: `# 👑 FINAL BOSS: 3D Maze Escape\nimport math\nWIDTH = 640\nHEIGHT = 480\n\n`,
+  check: `
+def check():
+    M = ns.get("MAP")
+    if not isinstance(M, list) or not all(isinstance(l, str) for l in M):
+        return False, "Make MAP, a list of strings."
+    ex = [(c, r) for r, l in enumerate(M) for c, ch in enumerate(l) if ch == "E"]
+    if not ex:
+        return False, "Your MAP needs an exit tile: E"
+    for name in ("px", "py", "angle", "won"):
+        if name not in ns:
+            return False, f"You need a variable called {name}."
+    if not callable(ns.get("draw")) or not callable(ns.get("update")):
+        return False, "You need def draw() and def update()."
+    f, err = sim(r, 1)
+    if err: return False, "Your game crashed: " + err
+    if sum(1 for c in f[-1] if c[0] == "frect") < 60:
+        return False, "Draw the 3D walls with one slice per column (like Raycasting 2)."
+    ec, er = ex[0]
+    spot = None
+    for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        c, r_ = ec + dc, er + dr
+        if 0 <= r_ < len(M) and 0 <= c < len(M[r_]) and M[r_][c] not in "#E":
+            spot = (c, r_); break
+    if not spot:
+        return False, "The exit E needs an open tile next to it so the player can reach it."
+    ns["px"], ns["py"] = spot[0] + 0.5, spot[1] + 0.5
+    ns["angle"] = math.atan2(er - spot[1], ec - spot[0])
+    ns["won"] = False
+    f, err = sim(r, 60, lambda i: ["up"])
+    if err: return False, "Your game crashed: " + err
+    if not ns["won"]:
+        return False, "I stood next to the exit and walked into it, but won didn't become True. When the tile in front is E, set won = True."
+    if not any(("escape" in t or "win" in t) for t in texts(f[-1])):
+        return False, "Show a YOU ESCAPED! message when won is True."
+    return True, "👑 YOU BEAT CODE QUEST! You built a 3D game engine from scratch in real Python. Not many grown-ups can do that. You're a real game developer. Download it and show everyone! 🎉"
+`,
+  hints: ["Start from Raycasting 3. Change MAP to your own maze and add an E on an outside wall.", 'Make cast stop at "#" OR "E", and return the tile it hit too: return dist, tile. Color E slices gold.', 'When walking: tile = MAP[int(ny)][int(nx)]. If tile == "E": won = True and sounds.win.play(). elif tile != "#": px, py = nx, ny'],
 },
 );

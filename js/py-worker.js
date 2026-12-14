@@ -11,6 +11,7 @@ self.onmessage = async (ev) => {
       py.FS.writeFile("/home/pyodide/stage.py", m.stageSrc);
       py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
       py.runPython(m.runnerSrc);
+      py.globals.get("_set_images")(JSON.stringify(m.images || {}));
       self.postMessage({ type: "ready" });
     } else if (m.type === "run") {
       const fn = py.globals.get("_run_level");
@@ -19,9 +20,8 @@ self.onmessage = async (ev) => {
       self.postMessage({ type: "result", id: m.id, res: JSON.parse(json) });
     } else if (m.type === "frame") {
       const fn = py.globals.get("_frame");
-      const keys = py.toPy(m.keys || []);
-      const json = fn(keys);
-      keys.destroy(); fn.destroy();
+      const json = fn(JSON.stringify({ held: m.held || [], pressed: m.pressed || [], clicks: m.clicks || [] }));
+      fn.destroy();
       self.postMessage({ type: "frame", id: m.id, res: JSON.parse(json) });
     }
   } catch (e) {

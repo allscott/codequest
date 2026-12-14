@@ -203,7 +203,8 @@ pre { background: #0b1026; border: 1px solid var(--line); border-radius: 8px; pa
 
 /* toolbox chips */
 .toolbox { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
-.tb-label { font-weight: 900; font-size: 13px; margin-right: 4px; }
+.tb-label { font-weight: 900; font-size: 13px; margin-right: 4px; background: none; color: var(--text); padding: 4px 2px; }
+.toolbox.closed .chip { display: none; }
 .chip { background: #1d2a5e; border: 1px solid #3a4a94; color: #cfe3ff; border-radius: 8px; padding: 5px 9px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; font-weight: 600; }
 .chip:hover { background: #2a3a7a; border-color: var(--accent); color: #fff; }
 /* map labels */

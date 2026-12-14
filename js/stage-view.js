@@ -117,11 +117,40 @@
     }
   }
 
-  function renderIdle(ctx, msg) {
-    ctx.fillStyle = "#0d1430"; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#8a8fa3"; ctx.font = "bold 11px Nunito, sans-serif"; ctx.textAlign = "center";
-    ctx.fillText(msg, W / 2, H / 2); ctx.textAlign = "left";
+  // Pygame Zero frame. Like the real thing, the screen is NOT wiped between frames
+  // unless the game calls screen.clear() or screen.fill().
+  const ANCHOR = { topleft: ["left", "top"], center: ["center", "middle"], midtop: ["center", "top"], midbottom: ["center", "bottom"],
+    topright: ["right", "top"], bottomleft: ["left", "bottom"], bottomright: ["right", "bottom"], midleft: ["left", "middle"], midright: ["right", "middle"] };
+  function renderPgz(ctx, cmds) {
+    const W = ctx.canvas.width, H = ctx.canvas.height;
+    ctx.imageSmoothingEnabled = false;
+    for (const c of cmds) {
+      const k = c[0];
+      if (k === "fill") { ctx.fillStyle = c[1]; ctx.fillRect(0, 0, W, H); }
+      else if (k === "frect") { ctx.fillStyle = c[5]; ctx.fillRect(c[1], c[2], c[3], c[4]); }
+      else if (k === "rect") { ctx.strokeStyle = c[5]; ctx.lineWidth = c[6]; ctx.strokeRect(c[1] + c[6] / 2, c[2] + c[6] / 2, c[3] - c[6], c[4] - c[6]); }
+      else if (k === "fcircle") { ctx.fillStyle = c[4]; ctx.beginPath(); ctx.arc(c[1], c[2], Math.max(0, c[3]), 0, Math.PI * 2); ctx.fill(); }
+      else if (k === "circle") { ctx.strokeStyle = c[4]; ctx.lineWidth = c[5]; ctx.beginPath(); ctx.arc(c[1], c[2], Math.max(0, c[3]), 0, Math.PI * 2); ctx.stroke(); }
+      else if (k === "line") { ctx.strokeStyle = c[5]; ctx.lineWidth = c[6]; ctx.beginPath(); ctx.moveTo(c[1], c[2]); ctx.lineTo(c[3], c[4]); ctx.stroke(); }
+      else if (k === "text") {
+        const [al, bl] = ANCHOR[c[4]] || ANCHOR.topleft;
+        ctx.font = `bold ${Math.round(c[5] * 0.8)}px Nunito, Arial, sans-serif`; ctx.textAlign = al; ctx.textBaseline = bl; ctx.fillStyle = c[6];
+        String(c[1]).split("\n").forEach((line, i) => ctx.fillText(line, c[2], c[3] + i * c[5] * 0.9));
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+      } else if (k === "img" && window.CQAssets) {
+        const im = CQAssets.image(c[1]);
+        if (c[6]) { ctx.save(); ctx.translate(c[2] + c[4] / 2, c[3] + c[5] / 2); ctx.rotate(-c[6] * Math.PI / 180); ctx.drawImage(im, -c[4] / 2, -c[5] / 2, c[4], c[5]); ctx.restore(); }
+        else ctx.drawImage(im, Math.round(c[2]), Math.round(c[3]), c[4], c[5]);
+      }
+    }
   }
 
-  window.StageView = { renderGrid, renderGame, renderIdle, drawHero, W, H, TILE };
+  function renderIdle(ctx, msg) {
+    const w = ctx.canvas.width, h = ctx.canvas.height;
+    ctx.fillStyle = "#0d1430"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#8a8fa3"; ctx.font = `bold ${Math.round(w / 28)}px Nunito, sans-serif`; ctx.textAlign = "center";
+    ctx.fillText(msg, w / 2, h / 2); ctx.textAlign = "left";
+  }
+
+  window.StageView = { renderGrid, renderGame, renderPgz, renderIdle, drawHero, W, H, TILE };
 })();

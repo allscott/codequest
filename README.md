@@ -1,10 +1,12 @@
 # Code Quest
 
-A game that teaches Python, level by level: 64 levels across 6 worlds (each ending in a boss level), from `print("Hello, World!")` to building a whole game from scratch.
+A game that teaches Python, level by level: 96 levels across 9 worlds, from `print("Hello, World!")` to a first-person 3D maze game written from scratch.
 
-- Runs entirely in the browser (real Python via Pyodide). Nothing to install.
-- Player profiles, XP, stars, badges, hero colors that unlock with rank.
-- Parent view (PIN-protected): plain-English progress, "might be stuck" alerts, real-world rewards, level ideas from the kids, backup/restore.
-- Progress is saved in the browser on the computer it's played on.
+- Worlds 1–5: core Python (variables, if/else, loops, functions, lists, dictionaries) with Pixel on a grid
+- World 6 on: real **Pygame Zero**. The same code runs outside the browser with `pgzrun game.py`
+- World 7: classes and objects · World 8: advanced 2D (states, tile maps, animation, AI, camera, particles) · World 9: 3D (perspective, rotation, raycasting)
+- Every new idea gets a try-it-first warm-up, a MakeCode-vs-Python comparison, practice and a challenge; each world ends in a boss level
+- 💾 Download any game as a zip (code + images + sounds) to play on your own computer
+- Player profiles, XP, stars, badges; PIN-protected parent view with plain-English progress and real-world rewards
 
 Play: https://allscott.github.io/codequest/

@@ -172,59 +172,319 @@ def at_goal():
     return S["goal"] is not None and tuple(S["hero"]) == S["goal"]
 
 
-# ---------------------------------------------------------------- game mode
-G = {"cmds": [], "keys": set()}
+# ---------------------------------------------------------------- Pygame Zero layer
+# A browser copy of the parts of Pygame Zero that Code Quest teaches, so the
+# same code runs on a real computer with:  pgzrun game.py
+IMAGES = {}   # name -> (width, height), filled in by the app
+SOUND_NAMES = ["coin", "jump", "hit", "laser", "explode", "win", "lose", "powerup"]
+PG_COLORS = {
+    "red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "white": (255, 255, 255), "black": (0, 0, 0),
+    "yellow": (255, 255, 0), "orange": (255, 165, 0), "purple": (160, 32, 240), "pink": (255, 192, 203),
+    "gray": (190, 190, 190), "grey": (190, 190, 190), "darkgray": (169, 169, 169), "darkgrey": (169, 169, 169),
+    "lightgray": (211, 211, 211), "lightgrey": (211, 211, 211), "brown": (165, 42, 42), "navy": (0, 0, 128),
+    "skyblue": (135, 206, 235), "lightblue": (173, 216, 230), "darkblue": (0, 0, 139), "gold": (255, 215, 0),
+    "cyan": (0, 255, 255), "magenta": (255, 0, 255), "forestgreen": (34, 139, 34), "darkgreen": (0, 100, 0),
+    "maroon": (176, 48, 96), "orchid": (218, 112, 214), "salmon": (250, 128, 114), "tomato": (255, 99, 71),
+    "violet": (238, 130, 238), "turquoise": (64, 224, 208), "khaki": (240, 230, 140), "tan": (210, 180, 140),
+    "beige": (245, 245, 220), "coral": (255, 127, 80), "chocolate": (210, 105, 30), "dodgerblue": (30, 144, 255),
+    "deepskyblue": (0, 191, 255), "hotpink": (255, 105, 180), "limegreen": (50, 205, 50), "seagreen": (46, 139, 87),
+    "steelblue": (70, 130, 180), "midnightblue": (25, 25, 112), "darkorange": (255, 140, 0), "firebrick": (178, 34, 34),
+    "lawngreen": (124, 252, 0), "springgreen": (0, 255, 127), "aquamarine": (127, 255, 212), "plum": (221, 160, 221),
+    "sienna": (160, 82, 45), "wheat": (245, 222, 179), "ivory": (255, 255, 240), "lavender": (230, 230, 250),
+    "darkred": (139, 0, 0), "darkviolet": (148, 0, 211), "slateblue": (106, 90, 205), "indianred": (205, 92, 92),
+    "yellowgreen": (154, 205, 50), "darkslategray": (47, 79, 79), "saddlebrown": (139, 69, 19), "goldenrod": (218, 165, 32),
+}
 
 
-def clear(color="navy"):
-    """Fill the whole screen with one color."""
-    G["cmds"].append(["clear", _color(color)])
+def _pc(c):
+    """Pygame Zero color (name, (r, g, b) or '#rrggbb') -> CSS color."""
+    if isinstance(c, (tuple, list)) and len(c) in (3, 4) and all(isinstance(v, (int, float)) for v in c):
+        return "rgb(%d,%d,%d)" % tuple(int(max(0, min(255, v))) for v in c[:3])
+    if isinstance(c, str):
+        k = c.lower().replace(" ", "").replace("_", "")
+        if k in PG_COLORS:
+            return "rgb(%d,%d,%d)" % PG_COLORS[k]
+        if k.startswith("#") and len(k) == 7:
+            return k
+    raise StopRun(f"Pygame Zero doesn't know the color {c!r}. Use a name like \"skyblue\", \"forestgreen\", \"gold\", or numbers like (255, 120, 0).")
 
 
-def draw_rect(x, y, w, h, color="white"):
-    """Draw a rectangle. x, y is its top-left corner."""
-    G["cmds"].append(["rect", float(x), float(y), float(w), float(h), _color(color)])
+P = {"cmds": [], "held": set(), "sounds": [], "time": 0.0, "sched": []}
 
 
-def draw_circle(x, y, r, color="white"):
-    """Draw a circle. x, y is its center."""
-    G["cmds"].append(["circle", float(x), float(y), float(r), _color(color)])
+def _new_pgz():
+    return {"cmds": [], "held": set(), "sounds": [], "time": 0.0, "sched": []}
 
 
-def draw_text(text, x, y, color="white", size=12):
-    """Write text on the screen."""
-    G["cmds"].append(["text", str(text), float(x), float(y), _color(color), float(size)])
+def _xy(p, name="pos"):
+    try:
+        x, y = p
+        return float(x), float(y)
+    except Exception:
+        raise StopRun(f"{name} needs two numbers, like (100, 200). You gave {p!r}.")
 
 
-def draw_hero(x, y, color="orange"):
-    """Draw the hero (16 by 16 pixels). x, y is its top-left corner."""
-    G["cmds"].append(["hero", float(x), float(y), _color(color)])
+class Rect:
+    """Same as Pygame's Rect: a rectangle with x, y, width, height."""
+    def __init__(self, *a):
+        if len(a) == 1:
+            a = tuple(a[0]._rect() if isinstance(a[0], Actor) else a[0])
+        if len(a) == 2:
+            (x, y), (w, h) = a
+        elif len(a) == 4:
+            x, y, w, h = a
+        else:
+            raise StopRun("Rect needs x, y, width, height. Like Rect(0, 440, 640, 40)")
+        self.x, self.y, self.w, self.h = int(x), int(y), int(w), int(h)
+
+    def __iter__(self):
+        return iter((self.x, self.y, self.w, self.h))
+
+    def __repr__(self):
+        return f"<rect({self.x}, {self.y}, {self.w}, {self.h})>"
+
+    def __eq__(self, o):
+        try:
+            return tuple(self) == tuple(_as_rect(o))
+        except Exception:
+            return False
+
+    width = property(lambda s: s.w, lambda s, v: setattr(s, "w", int(v)))
+    height = property(lambda s: s.h, lambda s, v: setattr(s, "h", int(v)))
+    left = property(lambda s: s.x, lambda s, v: setattr(s, "x", int(v)))
+    top = property(lambda s: s.y, lambda s, v: setattr(s, "y", int(v)))
+    right = property(lambda s: s.x + s.w, lambda s, v: setattr(s, "x", int(v) - s.w))
+    bottom = property(lambda s: s.y + s.h, lambda s, v: setattr(s, "y", int(v) - s.h))
+    centerx = property(lambda s: s.x + s.w // 2, lambda s, v: setattr(s, "x", int(v) - s.w // 2))
+    centery = property(lambda s: s.y + s.h // 2, lambda s, v: setattr(s, "y", int(v) - s.h // 2))
+    center = property(lambda s: (s.centerx, s.centery), lambda s, v: (setattr(s, "centerx", v[0]), setattr(s, "centery", v[1])))
+    topleft = property(lambda s: (s.x, s.y), lambda s, v: (setattr(s, "x", int(v[0])), setattr(s, "y", int(v[1]))))
+    midbottom = property(lambda s: (s.centerx, s.bottom), lambda s, v: (setattr(s, "centerx", v[0]), setattr(s, "bottom", v[1])))
+    midtop = property(lambda s: (s.centerx, s.y), lambda s, v: (setattr(s, "centerx", v[0]), setattr(s, "top", v[1])))
+    size = property(lambda s: (s.w, s.h))
+
+    def colliderect(self, o):
+        o = _as_rect(o)
+        return self.x < o.x + o.w and o.x < self.x + self.w and self.y < o.y + o.h and o.y < self.y + self.h
+
+    def collidepoint(self, *p):
+        x, y = _xy(p[0] if len(p) == 1 else p)
+        return self.x <= x < self.x + self.w and self.y <= y < self.y + self.h
+
+    def move(self, dx, dy):
+        return Rect(self.x + dx, self.y + dy, self.w, self.h)
+
+    def move_ip(self, dx, dy):
+        self.x += int(dx); self.y += int(dy)
+
+    def inflate(self, dx, dy):
+        return Rect(self.x - dx // 2, self.y - dy // 2, self.w + dx, self.h + dy)
+
+    def copy(self):
+        return Rect(self.x, self.y, self.w, self.h)
 
 
-def draw_coin(x, y):
-    """Draw a coin (12 by 12 pixels). x, y is its top-left corner."""
-    G["cmds"].append(["coin", float(x), float(y)])
+def _as_rect(o):
+    if isinstance(o, Rect):
+        return o
+    if isinstance(o, Actor):
+        return o._rect()
+    return Rect(o)
 
 
-def key_down(name):
-    """True while a key is held: "left", "right", "up", "down" or "space"."""
-    name = str(name).lower()
-    if name not in ("left", "right", "up", "down", "space"):
-        raise StopRun('key_down() needs "left", "right", "up", "down" or "space".')
-    return name in G["keys"]
+class Actor:
+    """Same as Pygame Zero's Actor: a sprite with a picture and a position (its center)."""
+    def __init__(self, image, pos=None, **kw):
+        object.__setattr__(self, "_x", 0.0)
+        object.__setattr__(self, "_y", 0.0)
+        object.__setattr__(self, "angle", 0)
+        self.image = image
+        if pos is not None:
+            self.pos = pos
+        else:
+            self.topleft = (0, 0)
+        for k, v in kw.items():
+            setattr(self, k, v)
+
+    @property
+    def image(self):
+        return self._image
+
+    @image.setter
+    def image(self, name):
+        if name not in IMAGES:
+            names = ", ".join(sorted(IMAGES))
+            raise StopRun(f"There's no picture called {name!r}. The pictures are: {names}")
+        object.__setattr__(self, "_image", name)
+        object.__setattr__(self, "_w", IMAGES[name][0])
+        object.__setattr__(self, "_h", IMAGES[name][1])
+
+    x = property(lambda s: s._x, lambda s, v: object.__setattr__(s, "_x", float(v)))
+    y = property(lambda s: s._y, lambda s, v: object.__setattr__(s, "_y", float(v)))
+    width = property(lambda s: s._w)
+    height = property(lambda s: s._h)
+    pos = property(lambda s: (s._x, s._y), lambda s, v: (setattr(s, "x", _xy(v)[0]), setattr(s, "y", _xy(v)[1])))
+    center = pos
+    left = property(lambda s: s._x - s._w / 2, lambda s, v: setattr(s, "x", v + s._w / 2))
+    right = property(lambda s: s._x + s._w / 2, lambda s, v: setattr(s, "x", v - s._w / 2))
+    top = property(lambda s: s._y - s._h / 2, lambda s, v: setattr(s, "y", v + s._h / 2))
+    bottom = property(lambda s: s._y + s._h / 2, lambda s, v: setattr(s, "y", v - s._h / 2))
+    topleft = property(lambda s: (s.left, s.top), lambda s, v: (setattr(s, "left", v[0]), setattr(s, "top", v[1])))
+    midbottom = property(lambda s: (s._x, s.bottom), lambda s, v: (setattr(s, "x", v[0]), setattr(s, "bottom", v[1])))
+    midtop = property(lambda s: (s._x, s.top), lambda s, v: (setattr(s, "x", v[0]), setattr(s, "top", v[1])))
+
+    def _rect(self):
+        return Rect(self.left, self.top, self._w, self._h)
+
+    def colliderect(self, o):
+        return self._rect().colliderect(o)
+
+    def collidepoint(self, *p):
+        return self._rect().collidepoint(*p)
+
+    def distance_to(self, target):
+        tx, ty = _xy(target.pos if isinstance(target, Actor) else target, "target")
+        return math.hypot(tx - self._x, ty - self._y)
+
+    def angle_to(self, target):
+        tx, ty = _xy(target.pos if isinstance(target, Actor) else target, "target")
+        return math.degrees(math.atan2(self._y - ty, tx - self._x))
+
+    def draw(self):
+        P["cmds"].append(["img", self._image, self.left, self.top, self._w, self._h, float(self.angle)])
+
+    def __repr__(self):
+        return f"<Actor {self._image!r} pos=({self._x:g}, {self._y:g})>"
 
 
-def touching(x1, y1, x2, y2, distance=16):
-    """True if two points are closer than distance pixels."""
-    return math.hypot(x1 - x2, y1 - y2) < distance
+def _anchor(kw, pos):
+    for k in ("center", "topleft", "topright", "bottomleft", "bottomright", "midtop", "midbottom", "midleft", "midright"):
+        if k in kw:
+            return k, _xy(kw[k], k)
+    if pos is not None:
+        return "topleft", _xy(pos)
+    return "topleft", (0.0, 0.0)
+
+
+class _Draw:
+    def filled_rect(self, rect, color):
+        r = _as_rect(rect); P["cmds"].append(["frect", r.x, r.y, r.w, r.h, _pc(color)])
+
+    def rect(self, rect, color, width=1):
+        r = _as_rect(rect); P["cmds"].append(["rect", r.x, r.y, r.w, r.h, _pc(color), float(width)])
+
+    def filled_circle(self, pos, radius, color):
+        x, y = _xy(pos); P["cmds"].append(["fcircle", x, y, float(radius), _pc(color)])
+
+    def circle(self, pos, radius, color, width=1):
+        x, y = _xy(pos); P["cmds"].append(["circle", x, y, float(radius), _pc(color), float(width)])
+
+    def line(self, start, end, color, width=1):
+        a, b = _xy(start, "start"), _xy(end, "end"); P["cmds"].append(["line", a[0], a[1], b[0], b[1], _pc(color), float(width)])
+
+    def text(self, text, pos=None, **kw):
+        anchor, (x, y) = _anchor(kw, pos)
+        P["cmds"].append(["text", str(text), x, y, anchor, float(kw.get("fontsize", 24)), _pc(kw.get("color", "white"))])
+
+    def textbox(self, text, rect, **kw):
+        r = _as_rect(rect)
+        P["cmds"].append(["text", str(text), r.centerx, r.centery, "center", float(kw.get("fontsize", 24)), _pc(kw.get("color", "white"))])
+
+
+class _Screen:
+    draw = _Draw()
+
+    def clear(self):
+        P["cmds"].append(["fill", "rgb(0,0,0)"])
+
+    def fill(self, color, gcolor=None):
+        P["cmds"].append(["fill", _pc(color)])
+
+    def blit(self, image, pos):
+        if image not in IMAGES:
+            raise StopRun(f"There's no picture called {image!r}.")
+        x, y = _xy(pos); w, h = IMAGES[image]
+        P["cmds"].append(["img", image, x, y, w, h, 0.0])
+
+
+class _Keyboard:
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return name.lower() in P["held"]
+
+    def __getitem__(self, k):
+        return str(k).lower() in P["held"]
+
+
+class _Keys:
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return name.lower()
+
+
+class _Clock:
+    def schedule(self, cb, delay):
+        P["sched"].append([P["time"] + float(delay), cb, None])
+
+    def schedule_unique(self, cb, delay):
+        self.unschedule(cb); self.schedule(cb, delay)
+
+    def schedule_interval(self, cb, interval):
+        P["sched"].append([P["time"] + float(interval), cb, float(interval)])
+
+    def unschedule(self, cb):
+        P["sched"] = [e for e in P["sched"] if e[1] != cb]
+
+    def _tick(self, dt):
+        P["time"] += dt
+        for e in list(P["sched"]):
+            if e in P["sched"] and e[0] <= P["time"]:
+                if e[2]:
+                    e[0] += e[2]
+                else:
+                    P["sched"].remove(e)
+                e[1]()
+
+
+class _Sound:
+    def __init__(self, name):
+        self.name = name
+
+    def play(self, *a):
+        P["sounds"].append(self.name)
+
+    def stop(self):
+        pass
+
+    def set_volume(self, v):
+        pass
+
+
+class _Sounds:
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        if name not in SOUND_NAMES:
+            raise StopRun(f"There's no sound called {name!r}. The sounds are: " + ", ".join(SOUND_NAMES))
+        return _Sound(name)
+
+
+class _Music:
+    def play(self, *a): pass
+    def stop(self): pass
+    def set_volume(self, v): pass
+
+
+screen, keyboard, keys, clock, sounds, music = _Screen(), _Keyboard(), _Keys(), _Clock(), _Sounds(), _Music()
 
 
 # ---------------------------------------------------------------- running code
 GRID_API = ["move_right", "move_left", "move_up", "move_down", "say", "paint",
             "hero_color", "background", "path_clear", "hero_x", "hero_y",
             "coins_collected", "at_goal"]
-GAME_API = ["clear", "draw_rect", "draw_circle", "draw_text", "draw_hero",
-            "draw_coin", "key_down", "touching", "WIDTH", "HEIGHT"]
+GAME_API = ["screen", "keyboard", "keys", "Rect", "Actor", "clock", "sounds", "music"]
 
 
 class _Out(io.StringIO):
@@ -249,6 +509,9 @@ def _new_ns():
     for name in GRID_API + GAME_API:
         ns[name] = g[name]
     ns["input"] = _no_input
+    import types
+    if "pgzrun" not in sys.modules:
+        m = types.ModuleType("pgzrun"); m.go = lambda: None; sys.modules["pgzrun"] = m
     return ns
 
 
@@ -360,12 +623,21 @@ def friendly(e, src="", ns=None):
     if isinstance(e, KeyError):
         return where + f"That dictionary doesn't have the key {msg}. Check the spelling, and keys need quotes."
     if isinstance(e, AttributeError):
+        if "NoneType" in msg:
+            return where + "Something here is None (nothing). Did a function forget to return its answer?"
+        if "object has no attribute" in msg and "dict" not in msg:
+            bad = msg.split("'")[-2] if msg.count("'") >= 4 else "that"
+            return where + f"This object doesn't have '{bad}'. Check the spelling, and make sure __init__ sets self.{bad} = ... (with self.)"
         if "dict" in msg:
             return where + "To get something out of a dictionary use square brackets and quotes, like player[\"level\"], not player.level."
         return where + "That thing doesn't have that ability: " + msg
     if isinstance(e, TypeError):
         if "can only concatenate str" in msg or "unsupported operand" in msg and "str" in msg:
             return where + "You're gluing words and a number together with +. Turn the number into words with str(), like \"Score: \" + str(score). Or use commas in print()."
+        if "NoneType" in msg and ("unpack" in msg or "iterable" in msg or "subscriptable" in msg):
+            return where + "A function gave back None (nothing) instead of an answer. Did you forget return?"
+        if "missing 1 required positional argument: 'self'" in msg:
+            return where + "You called a method on the class itself. Make an object first: thing = ClassName(), then thing.method()"
         if "not callable" in msg:
             return where + "Something here isn't a function, but it has ( ) after it. " + msg
         if "positional argument" in msg:
@@ -395,9 +667,10 @@ class Result:
 def run(code, setup="", inject=None):
     """Run kid code (plus optional level setup) and return a Result."""
     _reset()
-    G["cmds"] = []
-    G["keys"] = set()
+    global P
+    P = _new_pgz()
     r = Result()
+    r.pgz = P
     ns = _new_ns()
     ns_setup = {"_level": _level, "COLORS": COLORS}
     try:
@@ -443,23 +716,82 @@ def call(r, fname, *args):
         sys.stdout = old
 
 
-def frame(r, keys=()):
-    """Run one game frame: call the kid's update(). Returns (cmds, printed, error)."""
-    G["cmds"] = []
-    G["keys"] = set(keys)
-    val, printed, err = call(r, "update")
-    return G["cmds"], printed, err
+def _call_flex(fn, *args):
+    """Call fn with as many of args as it accepts (Pygame Zero style)."""
+    import inspect
+    try:
+        n = len([p for p in inspect.signature(fn).parameters.values() if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)])
+    except (TypeError, ValueError):
+        n = len(args)
+    return fn(*args[:n])
 
 
-def sim(r, frames, keys=lambda i: ()):
-    """Run many frames for checking. Returns (all_cmd_lists, error)."""
+def capture(fn, *args):
+    """Call any function or method, catching prints and errors: (value, printed, error)."""
+    out = _Out()
+    old = sys.stdout
+    sys.stdout = out
+    try:
+        return fn(*args), out.getvalue(), None
+    except BaseException as e:  # noqa
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        return None, out.getvalue(), friendly(e)
+    finally:
+        sys.stdout = old
+
+
+def frame(r, held=(), pressed=(), clicks=(), dt=1 / 60):
+    """One Pygame Zero frame: events, update(), clock, then draw().
+    Returns (cmds, printed, error, sounds)."""
+    global P
+    P = r.pgz
+    P["held"] = set(held)
+    P["cmds"] = []
+    P["sounds"] = []
+    out = _Out()
+    old = sys.stdout
+    sys.stdout = out
+    try:
+        ns = r.ns
+        for k in pressed:
+            if callable(ns.get("on_key_down")):
+                _call_flex(ns["on_key_down"], k)
+        for pos in clicks:
+            if callable(ns.get("on_mouse_down")):
+                _call_flex(ns["on_mouse_down"], tuple(pos), 1)
+        if callable(ns.get("update")):
+            _call_flex(ns["update"], dt)
+        clock._tick(dt)
+        P["cmds"] = []
+        if callable(ns.get("draw")):
+            ns["draw"]()
+        return P["cmds"], out.getvalue(), None, P["sounds"]
+    except BaseException as e:  # noqa
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        return P["cmds"], out.getvalue(), friendly(e, "", r.ns), P["sounds"]
+    finally:
+        sys.stdout = old
+
+
+def sim(r, frames, keys=lambda i: (), presses=lambda i: ()):
+    """Run many frames for checking. Returns (list of cmd lists, error)."""
     allc = []
     for i in range(frames):
-        cmds, _, err = frame(r, keys(i))
+        cmds, _, err, _ = frame(r, keys(i), presses(i))
         if err:
             return allc, err
         allc.append(cmds)
     return allc, None
+
+
+def size(r):
+    w, h = r.ns.get("WIDTH", 800), r.ns.get("HEIGHT", 600)
+    try:
+        return max(50, min(1600, int(w))), max(50, min(1200, int(h)))
+    except Exception:
+        return 800, 600
 
 
 def uses(code, *words):
