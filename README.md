@@ -1,6 +1,6 @@
 # Code Quest
 
-A game that teaches Python, level by level: 40 levels across 6 worlds, from `print("Hello, World!")` to building a whole game from scratch.
+A game that teaches Python, level by level: 64 levels across 6 worlds (each ending in a boss level), from `print("Hello, World!")` to building a whole game from scratch.
 
 - Runs entirely in the browser (real Python via Pyodide). Nothing to install.
 - Player profiles, XP, stars, badges, hero colors that unlock with rank.

@@ -1,11 +1,20 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
 const LEVEL_INDEX = Object.fromEntries(LEVELS.map((l, i) => [l.id, i]));
+WORLDS.forEach((w) => LEVELS.filter((l) => l.world === w.n).forEach((l, i) => (l.num = `${w.n}-${i + 1}`)));
+const TOTAL_STARS = LEVELS.length * 3;
+// Level ids from version 1 (40 numbered levels) -> stable ids used now
+const OLD_IDS = { "1-1": "hello", "1-2": "move", "1-3": "blocks1", "1-4": "vars", "1-5": "score-math", "1-6": "bug-score", "1-7": "brain-vars",
+  "2-1": "if", "2-2": "else", "2-3": "elif", "2-4": "smart-hero", "2-5": "and", "2-6": "bug-password", "2-7": "brain-choices",
+  "3-1": "for", "3-2": "paint-trail", "3-3": "bug-countdown", "3-4": "stairs", "3-5": "while", "3-6": "wall-walk", "3-7": "nested",
+  "4-1": "def", "4-2": "params", "4-3": "return", "4-4": "block-builder", "4-5": "bug-area", "4-6": "take-hit",
+  "5-1": "lists", "5-2": "loot", "5-3": "rainbow", "5-4": "high-score", "5-5": "brain-lists", "5-6": "dicts", "5-7": "bug-worlds",
+  "6-1": "paint-screen", "6-2": "alive", "6-3": "controls", "6-4": "coin-catcher", "6-5": "dodge", "6-6": "final-boss" };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -30,7 +39,7 @@ const done = (p, id) => !!(p.levels[id] && p.levels[id].done);
 const worldDone = (p, n) => LEVELS.filter((l) => l.world === n).every((l) => done(p, l.id));
 const typeDone = (p, t) => LEVELS.filter((l) => l.type === t).every((l) => done(p, l.id));
 const BADGES = [
-  { id: "hello", icon: "👋", name: "Hello, Coder", desc: "Finish your first level", test: (p) => done(p, "1-1") },
+  { id: "hello", icon: "👋", name: "Hello, Coder", desc: "Finish your first level", test: (p) => done(p, "hello") },
   ...WORLDS.map((w) => ({ id: "w" + w.n, icon: w.icon, name: w.name + " Cleared", desc: `Finish all of World ${w.n}`, test: (p) => worldDone(p, w.n) })),
   { id: "bugs", icon: "🐛", name: "Bug Squasher", desc: "Finish every Bug Hunt level", test: (p) => typeDone(p, "fix") },
   { id: "brain", icon: "🧠", name: "Mind Reader", desc: "Finish every Brain Scan level", test: (p) => typeDone(p, "predict") },
@@ -40,14 +49,24 @@ const BADGES = [
   { id: "streak", icon: "🔥", name: "On a Roll", desc: "Code on 3 different days", test: (p) => Object.keys(p.time || {}).length >= 3 },
   { id: "tinker", icon: "🛠️", name: "Tinkerer", desc: "Run your own code in Free Build", test: (p) => !!p.freeRuns },
   { id: "designer", icon: "💡", name: "Game Designer", desc: "Suggest a new level idea", test: (p) => !!p.suggested },
-  { id: "legend", icon: "👑", name: "Code Legend", desc: "Beat the final boss", test: (p) => done(p, "6-6") },
+  { id: "bosses", icon: "👾", name: "Boss Hunter", desc: "Beat 3 world bosses", test: (p) => LEVELS.filter((l) => l.boss && done(p, l.id)).length >= 3 },
+  { id: "warm", icon: "🧪", name: "Lab Rat", desc: "Try 5 warm-ups", test: (p) => Object.values(p.levels).filter((l) => l.warmed).length >= 5 },
+  { id: "legend", icon: "👑", name: "Code Legend", desc: "Beat the final boss", test: (p) => done(p, "final-boss") },
 ];
 
 // ------------------------------------------------------------------ storage
 let DB = load();
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(STORE_KEY)); if (d && d.profiles) return d; } catch (e) {}
-  return { profiles: [], pin: null, rewards: [], suggestions: [], created: Date.now() };
+  try { const d = JSON.parse(localStorage.getItem(STORE_KEY)); if (d && d.profiles) return migrate(d); } catch (e) {}
+  return { version: 2, profiles: [], pin: null, rewards: [], suggestions: [], created: Date.now() };
+}
+function migrate(d) {
+  if ((d.version || 1) < 2) {
+    d.profiles.forEach((p) => { const nl = {}; for (const [k, v] of Object.entries(p.levels || {})) nl[OLD_IDS[k] || k] = v; p.levels = nl; });
+    d.version = 2;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); } catch (e) {}
+  }
+  return d;
 }
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) { console.warn(e); } }
 const P = () => DB.profiles.find((p) => p.id === S.profileId);
@@ -298,13 +317,13 @@ function renderMap() {
       <div class="stat"><b>${doneCount}/${LEVELS.length}</b><span>levels</span></div>
       <div class="stat"><b>${starCount}</b><span>stars</span></div>
       <div class="stat"><b>${p.badges.length}</b><span>badges</span></div>
-      ${cur ? `<button class="btn go" id="m-continue">▶ ${done(p, "1-1") ? "CONTINUE" : "START"}</button>` : ""}
+      ${cur ? `<button class="btn go" id="m-continue">▶ ${done(p, "hello") ? "CONTINUE" : "START"}</button>` : ""}
     </div>
     ${rewards.map((r) => `<div class="reward-banner">🎁 Next reward: <span style="color:var(--accent)">${esc(r.text)}</span> when you ${esc(rewardGoalText(r))} ${rewardProgress(p, r)}</div>`).join("")}
     <div class="map-actions">
       <button class="btn small" id="m-badges">🏅 Badges</button>
       <button class="btn small" id="m-color">🎨 Hero color</button>
-      <button class="btn small" id="m-free" ${done(p, "1-2") || p.unlockAll ? "" : "disabled title='Unlocks after level 1-2'"}>🛠️ Free Build</button>
+      <button class="btn small" id="m-free" ${done(p, "move") || p.unlockAll ? "" : "disabled title='Unlocks after Make a Move'"}>🛠️ Free Build</button>
       <button class="btn small" id="m-suggest">💡 Suggest a level</button>
     </div>
     <div id="worlds"></div>
@@ -323,15 +342,15 @@ function renderMap() {
     levels.forEach((l) => {
       const st = p.levels[l.id] || {};
       const b = document.createElement("button");
-      const isBoss = l.id === "6-6";
+      const isBoss = !!l.boss;
       b.className = "node" + (st.done ? " done" : "") + (cur && cur.id === l.id ? " current" : "") + (isBoss ? " boss" : "");
       b.disabled = !unlocked(p, l.id);
       b.title = l.title;
-      b.innerHTML = `<span class="num">${l.id}</span><span class="ntype">${b.disabled ? "🔒" : isBoss ? "👑" : TYPE_ICON[l.type]}</span><span class="nstars" style="color:var(--accent)">${st.done ? starsStr(st.stars) : ""}</span>`;
+      b.innerHTML = `<span class="num">${l.num}</span><span class="ntype">${b.disabled ? "🔒" : isBoss ? (l.id === "final-boss" ? "👑" : "👾") : TYPE_ICON[l.type]}</span><span class="nstars" style="color:var(--accent)">${st.done ? starsStr(st.stars) : ""}</span>`;
       b.onclick = () => go("level", { levelId: l.id });
       const wrap = document.createElement("div"); wrap.className = "node-wrap";
       wrap.appendChild(b);
-      wrap.insertAdjacentHTML("beforeend", `<div class="nlabel">${b.disabled ? "" : esc(l.title.replace(/^👑 BOSS: /, "BOSS"))}</div>`);
+      wrap.insertAdjacentHTML("beforeend", `<div class="nlabel">${b.disabled ? (isBoss ? "BOSS" : "") : isBoss ? (l.id === "final-boss" ? "FINAL BOSS" : "BOSS") : esc(l.title)}</div>`);
       nodes.appendChild(wrap);
     });
     worlds.appendChild(sec);
@@ -353,7 +372,7 @@ function renderMap() {
 function introModal(p) {
   const slides = [
     { t: `Hi ${esc(p.name)}! I'm Pixel.`, b: `You already know how to code with blocks. Now you'll learn to <b>type real Python</b>, the same language real programmers use. By the end, you'll build a whole game from scratch!` },
-    { t: "How every level works", b: `<div style="text-align:left;line-height:1.9">1️⃣ Read the <b>MISSION</b> and <b>LEARN</b> box on the left.<br>2️⃣ Type your code in the editor. (The 🧰 <b>Toolbox</b> under it adds commands with one click.)<br>3️⃣ Press <b>▶ RUN</b>, or Ctrl + Enter.<br>4️⃣ Pass the check, earn ⭐ stars and XP!</div>` },
+    { t: "How every level works", b: `<div style="text-align:left;line-height:1.9">1️⃣ New idea? A 🧪 <b>Try it first</b> warm-up lets you play with it, and you'll see the MakeCode block next to the Python.<br>2️⃣ Type your code in the editor. (The 🧰 <b>Toolbox</b> under it adds commands with one click.)<br>3️⃣ Press <b>▶ RUN</b>, or Ctrl + Enter.<br>4️⃣ Pass the check, earn ⭐ stars and XP!</div>` },
     { t: "Errors are normal!", b: `Every coder gets errors, all day long. When you see a <span style="color:#ff9aa6;font-weight:900">red message</span>, read it. It tells you the line and what to fix.<br><br>Stuck? Use a 💡 <b>hint</b>. Solve a level with no hints for ⭐⭐⭐.` },
   ];
   let i = 0;
@@ -437,7 +456,7 @@ function rewardMet(p, r) {
   if (r.kind === "world") return worldDone(p, +r.value);
   if (r.kind === "count") return LEVELS.filter((l) => done(p, l.id)).length >= +r.value;
   if (r.kind === "stars") return Object.values(p.levels).reduce((a, l) => a + (l.stars || 0), 0) >= +r.value;
-  return done(p, "6-6");
+  return done(p, "final-boss");
 }
 function rewardProgress(p, r) {
   if (r.kind === "world") { const ls = LEVELS.filter((l) => l.world === +r.value); return `(${ls.filter((l) => done(p, l.id)).length}/${ls.length})`; }
@@ -556,7 +575,7 @@ function renderLevel() {
   app.innerHTML = `
   <div class="topbar">
     <button class="btn small" id="lv-back">◀ Map</button>
-    <div><div style="font-weight:900;font-size:19px">${lvl.free ? "🛠️ " : `<span style="color:${w.color}">${lvl.id}</span> · `}${esc(lvl.title)} ${lvl.free ? "" : `<span class="typetag">${typeName}</span>`}</div>
+    <div><div style="font-weight:900;font-size:19px">${lvl.free ? "🛠️ " : `<span style="color:${w.color}">${lvl.num}</span> · `}${esc(lvl.title)} ${lvl.free ? "" : `<span class="typetag">${lvl.boss ? "👾 Boss" : typeName}</span>`}</div>
     ${lvl.free ? "" : `<div class="note">World ${w.n}: ${w.name}</div>`}</div>
     <span class="spacer"></span>
     ${muteBtn()}
@@ -567,8 +586,10 @@ function renderLevel() {
     <aside class="side">
       <h3>MISSION</h3><div class="story">${lvl.story}</div>
       <h3>LEARN</h3><div class="learn">${lvl.learn}</div>
-      <h3>YOUR TASK</h3><div class="task">${lvl.task}${lvl.blocks ? `<div class="blocks">${blocksHtml(lvl.blocks)}</div>` : ""}
-        ${inject ? `<div class="inject">🎮 The game sets: ${inject}<br>(I'll test other values too!)</div>` : ""}</div>
+      ${lvl.bridge ? `<div class="bridge"><div class="bcol"><div class="blabel">🧩 You know this block from MakeCode:</div><div class="blocks">${blocksHtml(lvl.bridge.blocks)}</div></div><div class="barrow">⬇ same thing in Python ⬇</div><div class="bcol"><pre>${esc(lvl.bridge.py)}</pre></div></div>` : ""}
+      ${lvl.warmup ? `<div id="warmup-box" class="hidden"><h3 style="margin-top:18px">🧪 TRY IT FIRST</h3><div class="warmup">${lvl.warmup.text}<div class="note" style="margin-top:8px">No checker here. Just play! <a href="#" id="wu-skip">Skip ▶</a></div></div></div>` : ""}
+      <div id="task-box"><h3>YOUR TASK ${lvl.warmup ? `<a href="#" id="wu-again" class="note" style="font-family:var(--body);font-size:12px;margin-left:6px">🧪 warm-up</a>` : ""}</h3><div class="task">${lvl.task}${lvl.blocks ? `<div class="blocks">${blocksHtml(lvl.blocks)}</div>` : ""}
+        ${inject ? `<div class="inject">🎮 The game sets: ${inject}<br>(I'll test other values too!)</div>` : ""}</div></div>
       <div id="hints"></div>
     </aside>
     <section class="main">
@@ -611,7 +632,8 @@ class LevelCtl {
     this.view = { kind: "idle", msg: "" };
     this.keys = new Set(); this.gameOn = false; this.anim = 0;
     this.ctx = $("#stage").getContext("2d");
-    const code = lvl.free ? lvl.starter : (st.code ?? lvl.starter);
+    this.phase = lvl.warmup && st && !st.warmed && !st.done && st.code == null ? "warmup" : "mission";
+    const code = this.phase === "warmup" ? lvl.warmup.code : lvl.free ? lvl.starter : (st.code ?? lvl.starter);
     let saveT;
     this.ed = makeEditor($("#editor"), lvl.type === "predict" ? lvl.starter : code, {
       readOnly: lvl.type === "predict", onRun: () => this.run(),
@@ -631,6 +653,9 @@ class LevelCtl {
     $$("#choices .choice").forEach((b) => (b.onclick = () => this.answer(+b.dataset.i, b)));
     $$(".toolbox .chip").forEach((b) => (b.onclick = () => { Sound.click(); this.ed.insert(b.dataset.t); }));
     bindMute();
+    if ($("#wu-skip")) $("#wu-skip").onclick = (e) => { e.preventDefault(); this.startMission(); };
+    if ($("#wu-again")) $("#wu-again").onclick = (e) => { e.preventDefault(); this.startWarmup(); };
+    this.showPhase();
     const sw = $("#stage-wrap");
     this.kd = (e) => {
       if (!this.gameOn || document.activeElement !== sw) return;
@@ -644,9 +669,34 @@ class LevelCtl {
     this.onPyStatus(py.status);
     if (st && st.done && lvl.type !== "predict") this.feedback("info", `✅ You already beat this level with ${starsStr(st.stars)}. Replay it to practice or get more stars!`);
   }
+  showPhase() {
+    const w = this.phase === "warmup";
+    if ($("#warmup-box")) $("#warmup-box").classList.toggle("hidden", !w);
+    $("#task-box").classList.toggle("hidden", w);
+    if ($("#lv-hint")) $("#lv-hint").classList.toggle("hidden", w);
+    if ($("#lv-reset")) $("#lv-reset").classList.toggle("hidden", w);
+  }
+  startWarmup() {
+    this.saveCode();
+    this.phase = "warmup"; this.showPhase();
+    this.ed.set(this.lvl.warmup.code); this.feedback("", ""); $("#console").innerHTML = "";
+    this.showInitial();
+  }
+  startMission() {
+    Sound.click();
+    this.phase = "mission";
+    if (this.st) { this.st.warmed = true; const nb = awardBadges(this.p); save(); if (nb.length) toast(`🏅 New badge: ${nb[0].name}!`); }
+    this.showPhase();
+    this.ed.set(this.st.code ?? this.lvl.starter);
+    this.feedback("info", "🎯 Mission time! Read YOUR TASK on the left.");
+    $("#console").innerHTML = "";
+    this.stopGame(); this.anim++;
+    this.showInitial();
+    $(".side").scrollTop = 99999;
+  }
   destroy() { this.saveCode(); this.alive = false; this.gameOn = false; removeEventListener("keydown", this.kd); removeEventListener("keyup", this.kd); }
   saveCode() {
-    if (!this.alive || this.lvl.type === "predict") return;
+    if (!this.alive || this.lvl.type === "predict" || this.phase === "warmup") return;
     if (this.lvl.free) this.p.freeCode = this.ed.get(); else this.st.code = this.ed.get();
     save();
   }
@@ -716,7 +766,7 @@ class LevelCtl {
     $("#console").innerHTML = ""; this.feedback("", "");
     let res;
     try {
-      res = await py.run({ code, setup: this.lvl.setup || "", check: this.lvl.free ? "" : (this.lvl.check || ""), mode, inject: this.lvl.inject || null });
+      res = await py.run({ code, setup: this.lvl.setup || "", check: this.lvl.free || this.phase === "warmup" ? "" : (this.lvl.check || ""), mode, inject: this.lvl.inject || null });
     } catch (e) {
       res = { error: e.timeout ? "Your code ran for too long (over 8 seconds), so I stopped it. A loop never ended! A while loop keeps going until its condition is False, so something inside the loop has to change, like fuel = fuel - 15 (not just fuel - 15)."
         : e.fatal ? "Python had a problem: " + e.fatal : "Python restarted. Try running again.", out: "", ok: false, frames: [] };
@@ -725,7 +775,7 @@ class LevelCtl {
     if (!this.alive) return;
     runBtn.disabled = false; runBtn.textContent = "▶ RUN";
     if (this.lvl.free) { this.p.freeRuns = (this.p.freeRuns || 0) + 1; const nb = awardBadges(this.p); save(); if (nb.length) toast(`🏅 New badge: ${nb[0].name}!`); }
-    else { this.st.attempts++; save(); }
+    else if (this.phase !== "warmup") { this.st.attempts++; save(); }
     if (res.out) this.print(esc(res.out.replace(/\n$/, "")));
     if (mode === "grid" && res.frames && res.frames.length) await this.play(res.frames);
     if (!this.alive) return;
@@ -733,6 +783,11 @@ class LevelCtl {
       this.print(`🐞 ${esc(res.error)}`, "err");
       const m = /^Line (\d+):/.exec(res.error); if (m) this.ed.mark(+m[1]);
       this.sessionFails++; Sound.error();
+      if (this.phase === "warmup") {
+        this.feedback("bad", `🐞 Oops, an error! Read the red message, fix it, and run again. <button class="btn small" id="wu-go" style="margin-left:auto">Skip to mission ▶</button>`);
+        $("#wu-go").onclick = () => this.startMission();
+        return;
+      }
       this.feedback("bad", `🐞 Your code hit an error. Read the red message in the output, it tells you what went wrong.`);
       return;
     }
@@ -740,6 +795,11 @@ class LevelCtl {
     if (mode === "game" && res.hasUpdate) this.startGame();
     else if (mode === "game" && this.lvl.free) this.print(`<span class="muted">Tip: add def update(): to make a game.</span>`);
     if (this.lvl.free) return;
+    if (this.phase === "warmup") {
+      this.feedback("good", `🧪 ${res.error ? "Errors are part of experimenting! " : "Nice! "}Try changing it again, or… <button class="btn primary small" id="wu-go" style="margin-left:auto">Start the mission ▶</button>`);
+      $("#wu-go").onclick = () => this.startMission();
+      return;
+    }
     if (res.ok) {
       this.feedback("good", `✅ ${esc(res.msg)}`);
       const stars = this.starsNow();
@@ -809,7 +869,7 @@ class LevelCtl {
     const worldFinished = next && next.world !== this.lvl.world;
     confetti(); Sound.win();
     const m = modal(`
-      <h2>${this.lvl.id === "6-6" ? "👑 YOU BEAT CODE QUEST! 👑" : worldFinished ? `🎉 WORLD ${this.lvl.world} COMPLETE! 🎉` : "LEVEL COMPLETE!"}</h2>
+      <h2>${this.lvl.id === "final-boss" ? "👑 YOU BEAT CODE QUEST! 👑" : this.lvl.boss ? `👾 BOSS DEFEATED! WORLD ${this.lvl.world} COMPLETE! 🎉` : worldFinished ? `🎉 WORLD ${this.lvl.world} COMPLETE! 🎉` : "LEVEL COMPLETE!"}</h2>
       <div class="stars-big" style="color:var(--accent)">${[0, 1, 2].map((i) => `<span>${i < stars ? "★" : "☆"}</span>`).join("")}</div>
       ${xp ? `<div style="font-size:22px;font-weight:900">+${xp} XP</div>` : `<div class="note">Replay done. Same stars as before.</div>`}
       ${stars < 3 ? `<div class="note" style="margin-top:6px">${this.lvl.type === "predict" ? "Get it on the first try for 3 stars." : "Solve it with no hints for 3 stars. Running your code as many times as you want is free!"}</div>` : ""}
@@ -870,9 +930,9 @@ function kidStatus(p) {
   const learning = `<b>Now learning: ${w.skill}.</b> ${w.parent}`;
   if (!p.lastActive) return { cls: "idle", html: `Hasn't started yet. ${learning}` };
   if ((st.time || 0) > 900 || (st.attempts || 0) >= 8)
-    return { cls: "warn", html: `⚠️ <b>Might be stuck</b> on level ${cur.id} "${esc(cur.title)}" (${fmtTime(st.time)}, ${st.attempts || 0} tries, ${st.hints || 0} hints).<br>A great way to help, even without knowing code: ask them to explain the problem to you out loud. Saying it often makes the answer click. The 💡 hints also walk them to the answer.<br><br>${learning}` };
-  if (days !== null && days >= 7) return { cls: "idle", html: `Hasn't played in ${days} days. Currently on level ${cur.id} "${esc(cur.title)}". ${learning}` };
-  return { cls: "ok", html: `✅ Cruising. On level ${cur.id} "${esc(cur.title)}". ${learning}` };
+    return { cls: "warn", html: `⚠️ <b>Might be stuck</b> on level ${cur.num} "${esc(cur.title)}" (${fmtTime(st.time)}, ${st.attempts || 0} tries, ${st.hints || 0} hints).<br>A great way to help, even without knowing code: ask them to explain the problem to you out loud. Saying it often makes the answer click. The 💡 hints also walk them to the answer.<br><br>${learning}` };
+  if (days !== null && days >= 7) return { cls: "idle", html: `Hasn't played in ${days} days. Currently on level ${cur.num} "${esc(cur.title)}". ${learning}` };
+  return { cls: "ok", html: `✅ Cruising. On level ${cur.num} "${esc(cur.title)}". ${learning}` };
 }
 
 function renderParent() {
@@ -891,8 +951,8 @@ function renderParent() {
         <select id="rw-who" class="btn small"></select>
         <select id="rw-kind" class="btn small">
           ${WORLDS.map((w) => `<option value="world:${w.n}">finishes World ${w.n} (${w.name})</option>`).join("")}
-          <option value="count:10">finishes 10 levels</option><option value="count:20">finishes 20 levels</option><option value="count:30">finishes 30 levels</option>
-          <option value="stars:60">collects 60 stars</option><option value="stars:120">collects all 120 stars</option>
+          ${[10, 20, 30, 40, 50].map((n) => `<option value="count:${n}">finishes ${n} levels</option>`).join("")}
+          <option value="stars:${Math.round(TOTAL_STARS / 2)}">collects ${Math.round(TOTAL_STARS / 2)} stars</option><option value="stars:${TOTAL_STARS}">collects all ${TOTAL_STARS} stars</option>
           <option value="boss:1">beats the final boss</option>
         </select>
       </div>
@@ -907,7 +967,7 @@ function renderParent() {
     </div>
     <h2>❓ How Code Quest works</h2>
     <div class="pcard note" style="font-size:15px">
-      <p><b>40 levels in 6 worlds</b>, from "print a message" to "build a whole game from scratch." Each world teaches one big idea:</p>
+      <p><b>${LEVELS.length} levels in 6 worlds</b>, from "print a message" to "build a whole game from scratch." Each world teaches one big idea, and ends with a 👾 <b>boss level</b> that mixes everything from that world. Every new idea gets an easy level, a practice level and a challenge, starts with a 🧪 <b>try-it-first warm-up</b>, and shows the MakeCode block they already know next to the Python version:</p>
       <ul class="plist">${WORLDS.map((w) => `<li><b>${w.icon} World ${w.n}, ${w.name}:</b> ${w.parent}</li>`).join("")}</ul>
       <p><b>Level types:</b> ⌨️ write code · 🐛 Bug Hunt (fix broken code) · 🧠 Brain Scan (predict what code does) · 🧩 Blocks → Python (rewrite MakeCode-style blocks in Python).</p>
       <p><b>Stars:</b> 3 for solving a level with no hints, 2 with one hint, 1 with more. Running code is always free, so they're encouraged to experiment. Only the third hint shows the full answer.</p>
@@ -933,10 +993,10 @@ function renderParent() {
         <div class="pstat"><b>${fmtTime(p.time[today()])}</b><span>coding today</span></div>
         <div class="pstat"><b>${fmtTime(weekTime(p))}</b><span>last 7 days</span></div>
         <div class="pstat"><b>${fmtTime(total)}</b><span>total</span></div>
-        <div class="pstat"><b>${stars} / 120</b><span>stars</span></div>
+        <div class="pstat"><b>${stars} / ${TOTAL_STARS}</b><span>stars</span></div>
         <div class="pstat"><b>${hints}</b><span>hints used</span></div>
       </div>
-      ${recent.length ? `<div style="margin-top:12px"><b>Recent wins</b><ul class="plist">${recent.map((l) => `<li>${l.id} "${esc(l.title)}" ${starsStr(p.levels[l.id].stars)} · ${new Date(p.levels[l.id].completedAt).toLocaleDateString()}</li>`).join("")}</ul></div>` : ""}`;
+      ${recent.length ? `<div style="margin-top:12px"><b>Recent wins</b><ul class="plist">${recent.map((l) => `<li>${l.num} "${esc(l.title)}" ${starsStr(p.levels[l.id].stars)} · ${new Date(p.levels[l.id].completedAt).toLocaleDateString()}</li>`).join("")}</ul></div>` : ""}`;
     $(".ph", card).appendChild(heroCanvas(colorHex(p.color)));
     $$("button[data-a]", card).forEach((b) => (b.onclick = () => {
       const a = b.dataset.a;
