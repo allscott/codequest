@@ -368,6 +368,13 @@ def _anchor(kw, pos):
     return "topleft", (0.0, 0.0)
 
 
+def _need_str(text):
+    # real Pygame Zero crashes on numbers here, so teach str() now instead of later
+    if not isinstance(text, str):
+        raise StopRun(f"screen.draw.text() needs words, but got the number {text!r}. "
+                      f"Turn a number into words with str(), like: screen.draw.text(\"Score: \" + str(score), (10, 10))")
+
+
 class _Draw:
     def filled_rect(self, rect, color):
         r = _as_rect(rect); P["cmds"].append(["frect", r.x, r.y, r.w, r.h, _pc(color)])
@@ -385,10 +392,12 @@ class _Draw:
         a, b = _xy(start, "start"), _xy(end, "end"); P["cmds"].append(["line", a[0], a[1], b[0], b[1], _pc(color), float(width)])
 
     def text(self, text, pos=None, **kw):
+        _need_str(text)
         anchor, (x, y) = _anchor(kw, pos)
         P["cmds"].append(["text", str(text), x, y, anchor, float(kw.get("fontsize", 24)), _pc(kw.get("color", "white"))])
 
     def textbox(self, text, rect, **kw):
+        _need_str(text)
         r = _as_rect(rect)
         P["cmds"].append(["text", str(text), r.centerx, r.centery, "center", float(kw.get("fontsize", 24)), _pc(kw.get("color", "white"))])
 
@@ -598,6 +607,8 @@ def friendly(e, src="", ns=None):
     msg = str(e)
     if isinstance(e, StopRun):
         return where + msg
+    if isinstance(e, SystemExit):
+        return where + "exit() stops Python completely. You don't need it here: your code ends by itself at the last line."
     if isinstance(e, SyntaxError) and not isinstance(e, IndentationError):
         text = (e.text or "")
         if not text and src and line:

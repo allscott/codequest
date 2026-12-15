@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -19,7 +19,9 @@ const OLD_W6 = ["pixels", "paint-screen", "game-loop", "alive", "controls", "jum
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const today = () => new Date().toISOString().slice(0, 10);
+// local calendar day (not UTC), so evening play counts for the right day
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const today = () => dayKey(new Date());
 const fmtTime = (s) => { s = Math.round(s || 0); if (s < 60) return s ? "<1 min" : "0 min"; const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr ${m % 60} min`; };
 
 // ------------------------------------------------------------------ ranks, colors, badges
@@ -58,10 +60,16 @@ const BADGES = [
 // ------------------------------------------------------------------ storage
 let DB = load();
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(STORE_KEY)); if (d && d.profiles) return migrate(d); } catch (e) {}
+  let raw = null;
+  try { raw = localStorage.getItem(STORE_KEY); const d = JSON.parse(raw); if (d && d.profiles) return migrate(d); } catch (e) {}
+  // unreadable save: keep a copy so a grown-up can recover it, instead of overwriting it
+  if (raw) { try { localStorage.setItem(STORE_KEY + ".broken." + Date.now(), raw); } catch (e) {} }
   return { version: 3, profiles: [], pin: null, rewards: [], suggestions: [], created: Date.now() };
 }
 function migrate(d) {
+  d.rewards = Array.isArray(d.rewards) ? d.rewards : []; d.suggestions = Array.isArray(d.suggestions) ? d.suggestions : [];
+  d.profiles = d.profiles.filter((p) => p && p.id).map((p) => Object.assign({ name: "Player", color: "orange", xp: 0, levels: {}, badges: [], time: {},
+    seenIntro: Object.keys(p.levels || {}).length > 0 }, p));
   if ((d.version || 1) < 2) {
     d.profiles.forEach((p) => { const nl = {}; for (const [k, v] of Object.entries(p.levels || {})) nl[OLD_IDS[k] || k] = v; p.levels = nl; });
     d.version = 2;
@@ -132,7 +140,7 @@ class Py {
       this.w.postMessage({ ...msg, id });
     });
   }
-  run(o) { return this.call({ type: "run", ...o }, 8000); }
+  run(o, ms = 8000) { return this.call({ type: "run", ...o }, ms); }
   frame(held, pressed, clicks) { return this.call({ type: "frame", held, pressed, clicks }, 2500); }
 }
 const py = new Py();
@@ -325,6 +333,7 @@ function renderMap() {
       <div class="stat"><b>${p.badges.length}</b><span>badges</span></div>
       ${cur ? `<button class="btn go" id="m-continue">▶ ${done(p, "hello") ? "CONTINUE" : "START"}</button>` : ""}
     </div>
+    ${rewardsFor(p).filter((r) => (r.earned || {})[p.id] && !(r.given || {})[p.id]).map((r) => `<div class="reward-banner">🎉 You earned: <span style="color:var(--accent)">${esc(r.text)}</span>! Go tell a grown-up.</div>`).join("")}
     ${rewards.map((r) => `<div class="reward-banner">🎁 Next reward: <span style="color:var(--accent)">${esc(r.text)}</span> when you ${esc(rewardGoalText(r))} ${rewardProgress(p, r)}</div>`).join("")}
     <div class="map-actions">
       <button class="btn small" id="m-badges">🏅 Badges</button>
@@ -602,7 +611,7 @@ function makeEditor(host, value, opts = {}) {
         if (opts.readOnly) { cm.setSize(null, Math.min(420, cm.lineCount() * 21 + 24)); return; }  // predict: just fit the code
         cm.setSize(null, Math.max(240, window.innerHeight - top - 130));
       },
-      mark: (n) => { if (n < 1 || n > cm.lineCount()) return; marked = n - 1; cm.addLineClass(marked, "background", "cm-error-line"); },
+      mark: (n) => { if (marked !== null) cm.removeLineClass(marked, "background", "cm-error-line"); marked = null; if (n < 1 || n > cm.lineCount()) return; marked = n - 1; cm.addLineClass(marked, "background", "cm-error-line"); },
     };
   }
   const ta = document.createElement("textarea"); ta.className = "plain-editor"; ta.value = value; ta.spellcheck = false; ta.readOnly = !!opts.readOnly;
@@ -713,7 +722,7 @@ function renderLevel() {
             ${isPredict ? "" : `<button class="btn small" id="lv-reset" title="Start over with the original code">↺ Reset code</button>`}
           </div>
           <div id="editor"></div>
-          ${isPredict ? "" : `<div class="toolbox ${tbOpen(lvl) ? "" : "closed"}"><button class="tb-label" id="tb-toggle">🧰 Toolbox <span class="note">${tbOpen(lvl) ? "click to add ▾" : "show ▸"}</span></button>${(() => { const prev = !lvl.free && LEVEL_INDEX[lvl.id] > 0 ? toolsFor(LEVELS[LEVEL_INDEX[lvl.id] - 1]) : null; return toolsFor(lvl).map((t) => `<button class="chip${prev && !prev.includes(t) ? " new" : ""}" data-t="${esc(t)}"${prev && !prev.includes(t) ? ' title="New in this level!"' : ""}>${esc(t)}</button>`).join(""); })()}</div>`}
+          ${isPredict ? "" : `<div class="toolbox ${tbOpen(lvl) ? "" : "closed"}"><button class="tb-label" id="tb-toggle">🧰 Toolbox <span class="note">${tbOpen(lvl) ? "click to add ▾" : "show ▸"}</span></button>${(() => { const prev = !lvl.free && LEVEL_INDEX[lvl.id] > 0 ? LEVELS.slice(0, LEVEL_INDEX[lvl.id]).flatMap(toolsFor) : null; return toolsFor(lvl).map((t) => `<button class="chip${prev && !prev.includes(t) ? " new" : ""}" data-t="${esc(t)}"${prev && !prev.includes(t) ? ' title="New in this level!"' : ""}>${esc(t)}</button>`).join(""); })()}</div>`}
           ${isPredict ? `<div class="choices" id="choices">${lvl.choices.map((c, i) => `<button class="choice" data-i="${i}">${esc(c)}</button>`).join("")}</div>` : ""}
         </div>
         <div class="stage-card">
@@ -769,7 +778,7 @@ class LevelCtl {
       const tb = $(".toolbox"), open = tb.classList.toggle("closed") === false;
       $("#tb-toggle .note").textContent = open ? "click to add ▾" : "show ▸";
       try { localStorage.setItem("cq.toolbox", open ? "open" : "closed"); } catch (e) {}
-      this.ed.refresh();
+      this.ed.refresh(); if (this.fit) this.fit();
     };
     bindMute();
     if ($("#lv-dl")) $("#lv-dl").onclick = () => this.download();
@@ -834,7 +843,7 @@ class LevelCtl {
     if (this.st) { this.st.warmed = true; const nb = awardBadges(this.p); save(); if (nb.length) toast(`🏅 New badge: ${nb[0].name}!`); }
     this.showPhase();
     this.ed.set(this.st.code ?? this.lvl.starter);
-    this.feedback("info", "🎯 Mission time! Read YOUR TASK on the left.");
+    this.feedback("info", "🎯 Mission time! Read YOUR TASK above the code.");
     $("#console").innerHTML = "";
     this.stopGame(); this.anim++;
     this.showInitial();
@@ -849,8 +858,8 @@ class LevelCtl {
   onPyStatus(s) {
     if (!this.alive) return;
     const ov = $("#stage-overlay"), run = $("#lv-run");
-    if (s === "ready") { ov.classList.add("hidden"); if (run) run.disabled = false; if (!this.shownInitial) this.showInitial(); }
-    else { ov.classList.remove("hidden"); ov.textContent = s === "error" ? "⚠️ Python couldn't load. Check the internet and refresh." : "🐍 Warming up Python…"; if (run) run.disabled = true; this.view = { kind: "idle", msg: "" }; }
+    if (s === "ready") { ov.classList.add("hidden"); if (run && !this.running) { run.disabled = false; run.textContent = "▶ RUN"; } if (!this.shownInitial) this.showInitial(); }
+    else { ov.classList.remove("hidden"); ov.textContent = s === "error" ? "⚠️ Python couldn't load. Check the internet and refresh." : "🐍 Warming up Python…"; if (run) { run.disabled = true; run.textContent = s === "error" ? "⚠️ NO PYTHON" : "⏳ LOADING"; } this.view = { kind: "idle", msg: "" }; }
   }
   mode(code) { return this.lvl.mode === "auto" ? (/^\s*def\s+(update|draw)\s*\(/m.test(code) ? "game" : "grid") : this.lvl.mode; }
   sizeCanvas(w, h) {
@@ -912,29 +921,33 @@ class LevelCtl {
       this.feedback("bad", `Not quite! Tip: ${lmd(tip)} ${this.wrong >= 2 ? "Or try a 💡 hint." : ""}`);
     }
   }
+  limit() { return !this.lvl.free && this.lvl.world >= 8 ? 15000 : 8000; }
   stopGame() { this.gameOn = false; const b = $("#lv-stop"); if (b && this.alive) b.classList.add("hidden"); }
   async run() {
     if (this.running || py.status !== "ready") return;
     this.running = true; this.stopGame(); this.anim++;
+    const runId = this.runId = (this.runId || 0) + 1;
     const code = this.ed.get(); this.saveCode();
     const mode = this.mode(code);
     const runBtn = $("#lv-run"); runBtn.disabled = true; runBtn.textContent = "⏳ RUNNING";
     $("#console").innerHTML = ""; this.feedback("", "");
     let res;
     try {
-      res = await py.run({ code, setup: this.lvl.setup || "", check: this.lvl.free || this.phase === "warmup" ? "" : (this.lvl.check || ""), mode, inject: this.lvl.inject || null });
+      res = await py.run({ code, setup: this.lvl.setup || "", check: this.lvl.free || this.phase === "warmup" ? "" : (this.lvl.check || ""), mode, inject: this.lvl.inject || null }, this.limit());
     } catch (e) {
-      res = { error: e.timeout ? "Your code ran for too long (over 8 seconds), so I stopped it. A loop never ended! A while loop keeps going until its condition is False, so something inside the loop has to change, like fuel = fuel - 15 (not just fuel - 15)."
+      res = { error: e.timeout ? `Your code ran for too long (over ${this.limit() / 1000} seconds), so I stopped it. ${mode === "game"
+          ? "Is there a while loop that never ends, at the top of your code or inside update() or draw()? Games don't need while loops: update() already repeats 60 times a second."
+          : "A loop never ended! A while loop keeps going until its condition is False, so something inside the loop has to change, like fuel = fuel - 15 (not just fuel - 15)."} Python is restarting, so RUN works again in a few seconds.`
         : e.fatal ? "Python had a problem: " + e.fatal : "Python restarted. Try running again.", out: "", ok: false, frames: [] };
     }
     this.running = false;
     if (!this.alive) return;
-    runBtn.disabled = false; runBtn.textContent = "▶ RUN";
+    if (py.status === "ready") { runBtn.disabled = false; runBtn.textContent = "▶ RUN"; }
     if (this.lvl.free) { this.p.freeRuns = (this.p.freeRuns || 0) + 1; const nb = awardBadges(this.p); save(); if (nb.length) toast(`🏅 New badge: ${nb[0].name}!`); }
     else if (this.phase !== "warmup") { this.st.attempts++; save(); }
     if (res.out) this.print(esc(res.out.replace(/\n$/, "")));
     if (mode === "grid" && res.frames && res.frames.length) { this.sizeCanvas(320, 240); await this.play(res.frames); }
-    if (!this.alive) return;
+    if (!this.alive || runId !== this.runId) return;  // a newer run started while this one was still playing
     if (res.error) {
       this.print(`🐞 ${esc(res.error)}`, "err");
       const m = /^Line (\d+):/.exec(res.error); if (m) this.ed.mark(+m[1]);
@@ -976,7 +989,8 @@ class LevelCtl {
     const token = ++this.anim;
     return new Promise((resolve) => {
       let i = 0;
-      const per = () => (this.speed >= 5 ? 30 : 240 / this.speed);
+      // long runs speed up so a big program never takes more than about 10 seconds to watch
+      const per = () => (this.speed >= 5 ? 30 : Math.max(30, Math.min(240 / this.speed, 10000 / frames.length)));
       let t0 = performance.now();
       this.view = { kind: "grid", f: frames[0], pos: frames[0].h };
       const step = (now) => {
@@ -998,6 +1012,7 @@ class LevelCtl {
     });
   }
   async startGame(size) {
+    const token = this.gameToken = (this.gameToken || 0) + 1;
     this.gameOn = true; this.keys.clear(); this.pressed = []; this.clicks = [];
     const [w, h] = size || [800, 600];
     this.sizeCanvas(w, h);
@@ -1007,12 +1022,12 @@ class LevelCtl {
     const sw = $("#stage-wrap"); sw.focus();
     this.print(`<span class="ok">🎮 Game running! Click the screen, then use the keys.</span>`);
     let lines = 0, last = performance.now();
-    while (this.gameOn && this.alive) {
+    while (this.gameOn && this.alive && token === this.gameToken) {
       const pressed = this.pressed.splice(0), clicks = this.clicks.splice(0);
       let r;
       try { r = await py.frame([...this.keys], pressed, clicks); }
       catch (e) { this.print(`🐞 ${e.timeout ? "update() or draw() took too long. Is there a loop inside that never ends?" : "The game stopped."}`, "err"); break; }
-      if (!this.gameOn || !this.alive) break;
+      if (!this.gameOn || !this.alive || token !== this.gameToken) break;
       if (r.size && (r.size[0] !== this.ctx.canvas.width || r.size[1] !== this.ctx.canvas.height)) this.sizeCanvas(r.size[0], r.size[1]);
       StageView.renderPgz(this.ctx, r.cmds);
       (r.sounds || []).forEach((n) => CQAssets.play(n, Sound.muted));
@@ -1022,7 +1037,7 @@ class LevelCtl {
       if (wait > 1) await new Promise((res) => setTimeout(res, wait));
       last = performance.now();
     }
-    this.stopGame();
+    if (token === this.gameToken) this.stopGame();
   }
   complete(stars) {
     const p = this.p, st = this.st, first = !st.done;
@@ -1092,7 +1107,7 @@ async function parentGate() {
   };
 }
 
-function weekTime(p) { let t = 0; for (let i = 0; i < 7; i++) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); t += p.time[d] || 0; } return t; }
+function weekTime(p) { let t = 0; for (let i = 0; i < 7; i++) { const d = dayKey(new Date(Date.now() - i * 864e5)); t += p.time[d] || 0; } return t; }
 function kidStatus(p) {
   const cur = currentLevel(p);
   if (!cur) return { cls: "ok", html: "👑 Finished every level in Code Quest, including building a full game from scratch. They can write real Python now! Next step: try Godot or keep building in Free Build." };
@@ -1147,7 +1162,7 @@ pip install --user --break-system-packages pgzero</pre>
     </div>
     <h2>❓ How Code Quest works</h2>
     <div class="pcard note" style="font-size:15px">
-      <p><b>${LEVELS.length} levels in 6 worlds</b>, from "print a message" to "build a whole game from scratch." Each world teaches one big idea, and ends with a 👾 <b>boss level</b> that mixes everything from that world. Every new idea gets an easy level, a practice level and a challenge, starts with a 🧪 <b>try-it-first warm-up</b>, and shows the MakeCode block they already know next to the Python version:</p>
+      <p><b>${LEVELS.length} levels in ${WORLDS.length} worlds</b>, from "print a message" to "build a whole game from scratch." Each world teaches one big idea, and ends with a 👾 <b>boss level</b> that mixes everything from that world. Every new idea gets an easy level, a practice level and a challenge, starts with a 🧪 <b>try-it-first warm-up</b>, and shows the MakeCode block they already know next to the Python version:</p>
       <ul class="plist">${WORLDS.map((w) => `<li><b>${w.icon} World ${w.n}, ${w.name}:</b> ${w.parent}</li>`).join("")}</ul>
       <p><b>Level types:</b> ⌨️ write code · 🐛 Bug Hunt (fix broken code) · 🧠 Brain Scan (predict what code does) · 🧩 Blocks → Python (rewrite MakeCode-style blocks in Python).</p>
       <p><b>Stars:</b> 3 for solving a level with no hints, 2 with one hint, 1 with more. Running code is always free, so they're encouraged to experiment. Only the third hint shows the full answer.</p>
@@ -1187,7 +1202,7 @@ pip install --user --break-system-packages pgzero</pre>
       else if (a === "del") {
         const m = modal(`<h2>Delete ${esc(p.name)}?</h2><p>This erases all of their progress and can't be undone. Type their name to confirm.</p><label class="field"><input id="dn"></label><div class="modal-actions"><button class="btn" id="x">Cancel</button><button class="btn danger" id="y">Delete forever</button></div>`);
         $("#x", m).onclick = closeModal;
-        $("#y", m).onclick = () => { if ($("#dn", m).value.trim() === p.name) { DB.profiles = DB.profiles.filter((q) => q.id !== p.id); save(); closeModal(); renderParent(); } };
+        $("#y", m).onclick = () => { if ($("#dn", m).value.trim() === p.name) { DB.profiles = DB.profiles.filter((q) => q.id !== p.id); DB.rewards = DB.rewards.filter((r) => r.who !== p.id); save(); closeModal(); renderParent(); } };
       }
     }));
     kids.appendChild(card);
@@ -1233,7 +1248,7 @@ pip install --user --break-system-packages pgzero</pre>
       const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.profiles)) throw 0;
       const m = modal(`<h2>Restore backup?</h2><p>This replaces everything on this computer with the backup from the file (${d.profiles.length} player${d.profiles.length === 1 ? "" : "s"}).</p><div class="modal-actions"><button class="btn" id="x">Cancel</button><button class="btn danger" id="y">Restore</button></div>`);
       $("#x", m).onclick = closeModal;
-      $("#y", m).onclick = () => { DB = Object.assign({ rewards: [], suggestions: [] }, d); save(); closeModal(); renderParent(); toast("Backup restored!"); };
+      $("#y", m).onclick = () => { const pin = DB.pin; DB = migrate(Object.assign({ rewards: [], suggestions: [], version: 1 }, d)); DB.pin = DB.pin || pin; save(); closeModal(); renderParent(); toast("Backup restored!"); };
     } catch (err) { toast("That file isn't a Code Quest backup."); }
   };
   $("#pin-change").onclick = () => setPin(() => toast("PIN changed"));
