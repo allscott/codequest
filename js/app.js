@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.6.1";
+const VERSION = "1.7.0";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -141,6 +141,7 @@ class Py {
     });
   }
   run(o, ms = 8000) { return this.call({ type: "run", ...o }, ms); }
+  scene(o, ms = 5000) { return this.call({ type: "scene", ...o }, ms); }
   frame(held, pressed, clicks) { return this.call({ type: "frame", held, pressed, clicks }, 2500); }
 }
 const py = new Py();
@@ -389,7 +390,7 @@ function renderMap() {
 function introModal(p) {
   const slides = [
     { t: `Hi ${esc(p.name)}! I'm Pixel.`, b: `You already know how to code with blocks. Now you'll learn to <b>type real Python</b>, the same language real programmers use. By the end, you'll build a whole game from scratch!` },
-    { t: "How every level works", b: `<div style="text-align:left;line-height:1.9">1️⃣ New idea? A 🧪 <b>Try it first</b> warm-up lets you play with it, and you'll see the MakeCode block next to the Python.<br>2️⃣ Type your code in the editor. (The 🧰 <b>Toolbox</b> under it adds commands with one click.)<br>3️⃣ Press <b>▶ RUN</b>, or Ctrl + Enter.<br>4️⃣ Pass the check, earn ⭐ stars and XP!</div>` },
+    { t: "How every level works", b: `<div style="text-align:left;line-height:1.9">1️⃣ New idea? A 🧪 <b>Try it first</b> warm-up lets you play with it, and you'll see the MakeCode block next to the Python.<br>2️⃣ Type your code in the editor. (The 🧰 <b>Toolbox</b> under it adds commands with one click.)<br>3️⃣ Press <b>▶ RUN</b>, or Ctrl + Enter, and watch what your code does in a real game scene.<br>4️⃣ Pass the check, earn ⭐ stars and XP!</div>` },
     { t: "Errors are normal!", b: `Every coder gets errors, all day long. When you see a <span style="color:#ff9aa6;font-weight:900">red message</span>, read it. It tells you the line and what to fix.<br><br>Stuck? Use a 💡 <b>hint</b>. Solve a level with no hints for ⭐⭐⭐.` },
   ];
   let i = 0;
@@ -646,11 +647,21 @@ function hangCode(code) {
     return `<span style="display:block;padding-left:${n + 4}ch;text-indent:-4ch">${esc(ln.trimStart()) || "&nbsp;"}</span>`;
   }).join("");
 }
+// What the level is for: shown before coding, on the win screen and in the Notebook.
+const purposeOf = (lvl) => (window.CQ_PURPOSE || {})[lvl.id];
+function purposeHtml(lvl) {
+  const u = purposeOf(lvl); if (!u) return "";
+  return `<div class="purpose"><div class="pu-b">🎮 <b>${lvl.type === "predict" ? "You're practicing:" : "You're building:"}</b> ${esc(u.b)}.</div><div class="pu-r">🌍 <b>Outside games:</b> ${esc(u.r)}</div></div>`;
+}
+function builtHtml(lvl) {
+  const u = purposeOf(lvl); if (!u) return "";
+  return `<div class="built"><div class="pu-b">🎮 <b>${lvl.type === "predict" ? "You just practiced:" : "You just built:"}</b> ${esc(u.b)}.</div><div class="pu-r">🌍 <b>Outside games:</b> ${esc(u.r)}</div></div>`;
+}
 function learnedLine(lvl) {
   const L = (window.CQ_LESSONS || {})[lvl.id];
   if (!L || lvl.type === "predict") return "";
   const first = L.idea[0].split(/(?<=[.!])\s/)[0];
-  return `<div class="learned">🧠 <b>You learned:</b> ${lmd(first)}<div class="note">It's saved in your 📓 Notebook.</div></div>`;
+  return `<div class="learned">🧠 <b>The Python you used:</b> ${lmd(first)}<div class="note">It's saved in your 📓 Notebook.</div></div>`;
 }
 function notebookModal(focusId) {
   const p = P(); if (!p) return;
@@ -660,7 +671,7 @@ function notebookModal(focusId) {
   const body = byWorld.length ? byWorld.map(({ w, ls }) => `<h3 style="color:${w.color}">${w.icon || ""} World ${w.n}: ${esc(w.name)}</h3>` + ls.map((l) => {
     const x = L[l.id];
     return `<details class="nb-item"${l.id === focusId ? " open" : ""}><summary><b>${l.num} ${esc(l.title)}</b>: ${lmd(x.idea[0].split(/(?<=[.!])\s/)[0])}</summary>
-      ${x.idea.map((t) => `<p>${lmd(t)}</p>`).join("")}${x.extra || ""}${x.ex ? `<pre class="hang">${hangCode(x.ex)}</pre>` : ""}${x.watch ? `<ul>${x.watch.map((t) => `<li>⚠️ ${lmd(t)}</li>`).join("")}</ul>` : ""}</details>`;
+      ${purposeOf(l) ? `<p class="nb-use">🎮 <b>Used for:</b> ${esc(purposeOf(l).b)}.</p>` : ""}${x.idea.map((t) => `<p>${lmd(t)}</p>`).join("")}${x.extra || ""}${x.ex ? `<pre class="hang">${hangCode(x.ex)}</pre>` : ""}${x.watch ? `<ul>${x.watch.map((t) => `<li>⚠️ ${lmd(t)}</li>`).join("")}</ul>` : ""}</details>`;
   }).join("")).join("") : `<p>Your notebook fills up as you beat levels. Every lesson you finish gets saved here, so you can look things up later.</p>`;
   modal(`<h2>📓 My Notebook</h2><p class="note">Everything you've learned so far. Click a lesson to open it.</p><div class="notebook lesson">${body}</div><div class="modal-actions"><button class="btn primary" id="nb-close">Close</button></div>`);
   $("#nb-close").onclick = closeModal;
@@ -685,6 +696,7 @@ function renderLevel() {
   const w = WORLDS[lvl.world - 1];
   const st = lvl.free ? null : lv(p, lvl.id);
   const isPredict = lvl.type === "predict";
+  const scened = lvl.mode === "console" && !isPredict && !!window.CQScenes && !!CQScenes.get(lvl.id);
   const typeName = { code: "⌨️ Code", fix: "🐛 Bug Hunt", predict: "🧠 Brain Scan", translate: "🧩 Blocks → Python" }[lvl.type];
   const blocksHtml = (bs) => bs.map((b) => `<div class="blk ${b.c}">${esc(b.t)}${b.kids ? `<div class="inner">${blocksHtml(b.kids)}</div>` : ""}</div>`).join("");
   const inject = lvl.inject ? Object.entries(lvl.inject).map(([k, v]) => `<code>${esc(k)} = ${esc(JSON.stringify(v).replace(/^true$/, "True").replace(/^false$/, "False"))}</code>`).join(" ") : "";
@@ -702,7 +714,7 @@ function renderLevel() {
   </div>
   <div class="level">
     <aside class="side">
-      <h3>MISSION</h3><div class="story">${lvl.story}</div>
+      <h3>MISSION</h3><div class="story">${lvl.story}</div>${purposeHtml(lvl)}
       <h3>LEARN</h3>${lessonHtml(lvl, lvl.bridge ? `<div class="bridge"><div class="bcol"><div class="blabel">🧩 You know this block from MakeCode:</div><div class="blocks">${blocksHtml(lvl.bridge.blocks)}</div></div><div class="barrow">⬇ same thing in Python ⬇</div><div class="bcol"><pre>${esc(lvl.bridge.py)}</pre></div></div>` : "")}
     </aside>
     <section class="main">
@@ -727,15 +739,16 @@ function renderLevel() {
         </div>
         <div class="stage-card">
           <div class="editor-tools">
-            <b style="font-size:14px">${lvl.mode === "console" ? "📟 Output" : "🖥️ Screen"}</b><span class="spacer"></span>
-            <div class="speed ${lvl.mode === "grid" || lvl.mode === "auto" ? "" : "hidden"}" id="speed">Speed
+            <b style="font-size:14px">${scened ? "🎮 What your code does in the game" : lvl.mode === "console" ? "📟 Output" : "🖥️ Screen"}</b><span class="spacer"></span>
+            <div class="speed ${lvl.mode === "grid" || lvl.mode === "auto" || scened ? "" : "hidden"}" id="speed">Speed
               <button class="btn small" data-s="1">1×</button><button class="btn small" data-s="2">2×</button><button class="btn small" data-s="5">5×</button></div>
           </div>
-          <div class="stage-wrap ${lvl.mode === "console" ? "hidden" : ""}" id="stage-wrap" tabindex="0">
+          <div class="stage-wrap ${lvl.mode === "console" && !scened ? "hidden" : ""}" id="stage-wrap" tabindex="0"${scened ? ' title="Click to skip to the end"' : ""}>
             <canvas id="stage" width="320" height="240"></canvas>
             <div class="stage-overlay hidden" id="stage-overlay"></div>
           </div>
-          <div class="console" id="console"><span class="muted">${lvl.mode === "console" ? "Your printed output shows up here." : "print() output shows up here."}</span></div>
+          ${scened ? `<div class="con-lbl">📟 Printed output</div>` : ""}
+          <div class="console${scened ? " short" : ""}" id="console"><span class="muted">${lvl.mode === "console" ? "Your printed output shows up here." : "print() output shows up here."}</span></div>
         </div>
       </div>
       <div id="feedback"></div>
@@ -752,6 +765,7 @@ class LevelCtl {
     this.view = { kind: "idle", msg: "" };
     this.keys = new Set(); this.gameOn = false; this.anim = 0;
     this.ctx = $("#stage").getContext("2d");
+    this.scened = lvl.mode === "console" && lvl.type !== "predict" && !!window.CQScenes && !!CQScenes.get(lvl.id);
     this.phase = lvl.warmup && st && !st.warmed && !st.done && st.code == null ? "warmup" : "mission";
     const code = this.phase === "warmup" ? lvl.warmup.code : lvl.free ? lvl.starter : (st.code ?? lvl.starter);
     let saveT;
@@ -796,6 +810,7 @@ class LevelCtl {
     };
     this.pressed = []; this.clicks = [];
     $("#stage").addEventListener("mousedown", (e) => {
+      if (this.scened) { this.skipScene = true; return; }
       if (!this.gameOn) return;
       const c = e.target, b = c.getBoundingClientRect();
       this.clicks.push([Math.round((e.clientX - b.left) * c.width / b.width), Math.round((e.clientY - b.top) * c.height / b.height)]);
@@ -833,12 +848,14 @@ class LevelCtl {
   }
   startWarmup() {
     this.saveCode();
+    this.runId = (this.runId || 0) + 1; this.anim++;  // forget a run that is still playing
     this.phase = "warmup"; this.showPhase();
     this.ed.set(this.lvl.warmup.code); this.feedback("", ""); $("#console").innerHTML = "";
     this.showInitial();
   }
   startMission() {
     Sound.click();
+    this.runId = (this.runId || 0) + 1; this.anim++;  // forget a run that is still playing
     this.phase = "mission";
     if (this.st) { this.st.warmed = true; const nb = awardBadges(this.p); save(); if (nb.length) toast(`🏅 New badge: ${nb[0].name}!`); }
     this.showPhase();
@@ -858,7 +875,7 @@ class LevelCtl {
   onPyStatus(s) {
     if (!this.alive) return;
     const ov = $("#stage-overlay"), run = $("#lv-run");
-    if (s === "ready") { ov.classList.add("hidden"); if (run && !this.running) { run.disabled = false; run.textContent = "▶ RUN"; } if (!this.shownInitial) this.showInitial(); }
+    if (s === "ready") { ov.classList.add("hidden"); if (run && !this.running) { run.disabled = false; run.textContent = "▶ RUN"; } if (!this.shownInitial || (this.scened && this.view.kind === "idle")) this.showInitial(); }
     else { ov.classList.remove("hidden"); ov.textContent = s === "error" ? "⚠️ Python couldn't load. Check the internet and refresh." : "🐍 Warming up Python…"; if (run) { run.disabled = true; run.textContent = s === "error" ? "⚠️ NO PYTHON" : "⏳ LOADING"; } this.view = { kind: "idle", msg: "" }; }
   }
   mode(code) { return this.lvl.mode === "auto" ? (/^\s*def\s+(update|draw)\s*\(/m.test(code) ? "game" : "grid") : this.lvl.mode; }
@@ -868,8 +885,30 @@ class LevelCtl {
     c.style.aspectRatio = `${w} / ${h}`;
     c.style.imageRendering = w > 400 ? "auto" : "pixelated";
   }
+  scene() { return this.scened ? CQScenes.get(this.lvl.id, this.phase === "warmup") : null; }
+  // Act out what the code really did. The scene is extra: if anything goes wrong here, the level still works.
+  async playScene(code) {
+    const sc = this.scene(); if (!sc) return;
+    let D = null;
+    try { D = await py.scene({ code, setup: this.lvl.setup || "", inject: this.lvl.inject || null, spec: CQScenes.spec(sc, this.phase === "warmup") }); } catch (e) { return; }
+    if (!D || !this.alive) return;
+    const steps = CQScenes.steps(sc, D, this.phase === "warmup"), token = ++this.anim;
+    this.skipScene = false;
+    for (const s of steps) {
+      let t0 = performance.now(), k = 0;
+      if (s.snd && !this.skipScene && Sound[s.snd]) Sound[s.snd]();
+      while (k < 1) {
+        if (!this.alive || token !== this.anim) return;
+        k = this.skipScene ? 1 : Math.min(1, (performance.now() - t0) * this.speed / s.d);
+        this.view = { kind: "scene", sc, s, k };
+        if (k < 1) await new Promise((r) => setTimeout(r, 16));
+      }
+    }
+    if (!this.skipScene) await new Promise((r) => setTimeout(r, 700 / this.speed));  // a moment to look at the result
+  }
   async showInitial() {
     this.shownInitial = true;
+    if (this.scened) { this.sizeCanvas(640, 480); this.view = { kind: "scene", sc: this.scene(), s: null, k: 0 }; return; }
     const m = this.mode(this.ed.get());
     if (m === "grid") {
       this.sizeCanvas(320, 240);
@@ -879,8 +918,9 @@ class LevelCtl {
   loop() {
     if (!this.alive) return;
     const v = this.view, hc = colorHex(this.p.color);
-    if (this.lvl.mode !== "console") {
-      if (v.kind === "grid") StageView.renderGrid(this.ctx, v.f, v.pos, { heroColor: hc });
+    if (this.lvl.mode !== "console" || this.scened) {
+      if (v.kind === "scene") CQScenes.render(this.ctx, v.sc, v.s, v.k, performance.now(), hc);
+      else if (v.kind === "grid") StageView.renderGrid(this.ctx, v.f, v.pos, { heroColor: hc });
       else if (v.kind === "idle") StageView.renderIdle(this.ctx, v.msg || "");
       // "pgz" frames are drawn once when they arrive (the screen keeps what was drawn, like real Pygame Zero)
     }
@@ -947,6 +987,7 @@ class LevelCtl {
     else if (this.phase !== "warmup") { this.st.attempts++; save(); }
     if (res.out) this.print(esc(res.out.replace(/\n$/, "")));
     if (mode === "grid" && res.frames && res.frames.length) { this.sizeCanvas(320, 240); await this.play(res.frames); }
+    if (this.scened && py.status === "ready") { runBtn.disabled = false; await this.playScene(code); }
     if (!this.alive || runId !== this.runId) return;  // a newer run started while this one was still playing
     if (res.error) {
       this.print(`🐞 ${esc(res.error)}`, "err");
@@ -1057,6 +1098,7 @@ class LevelCtl {
     const m = modal(`
       <h2>${this.lvl.id === "final-boss" ? "👑 YOU BEAT CODE QUEST! 👑" : this.lvl.boss ? `👾 BOSS DEFEATED! WORLD ${this.lvl.world} COMPLETE! 🎉` : worldFinished ? `🎉 WORLD ${this.lvl.world} COMPLETE! 🎉` : "LEVEL COMPLETE!"}</h2>
       <div class="stars-big" style="color:var(--accent)">${[0, 1, 2].map((i) => `<span>${i < stars ? "★" : "☆"}</span>`).join("")}</div>
+      ${builtHtml(this.lvl)}
       ${learnedLine(this.lvl)}
       ${xp ? `<div style="font-size:22px;font-weight:900">+${xp} XP</div>` : `<div class="note">Replay done. Same stars as before.</div>`}
       ${stars < 3 ? `<div class="note" style="margin-top:6px">${this.lvl.type === "predict" ? "Get it on the first try for 3 stars." : "Solve it with no hints for 3 stars. Running your code as many times as you want is free!"}</div>` : ""}

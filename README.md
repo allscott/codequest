@@ -7,6 +7,7 @@ A game that teaches Python, level by level: 96 levels across 9 worlds, from `pri
 - World 7: classes and objects · World 8: advanced 2D (states, tile maps, animation, AI, camera, particles) · World 9: 3D (perspective, rotation, raycasting)
 - Every new idea gets a try-it-first warm-up, a MakeCode-vs-Python comparison, practice and a challenge; each world ends in a boss level
 - 💾 Download any game as a zip (code + images + sounds) to play on your own computer
+- 🎮 Every level says what it's for ("You're building..."), and text levels play out on a game screen driven by the player's real code
 - Player profiles, XP, stars, badges; PIN-protected parent view with plain-English progress and real-world rewards
 
 Play: https://allscott.github.io/codequest/

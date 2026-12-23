@@ -151,3 +151,79 @@ def _imgs(cmds, name=None):
 
 def _texts(cmds):
     return [c[1].lower() for c in cmds if c[0] == "text"]
+
+# ---------------------------------------------------------------- scenes
+# Text levels play out on a game screen. This runs the kid's code again and records what it
+# really did (variables changing, lines printed, answers returned) so the scene can act it out.
+_TRACE_LINES = 20000   # stop watching very long loops, so watching never makes code time out
+_TRACE_EVENTS = 300
+
+def _plain(v, depth=0):
+    """Anything -> something JSON can hold."""
+    if v is None or isinstance(v, (bool, str)):
+        return v[:200] if isinstance(v, str) else v
+    if isinstance(v, int):
+        return v if abs(v) < 10**15 else str(v)[:20]
+    if isinstance(v, float):
+        return v if v == v and abs(v) < 1e15 else str(v)
+    if depth > 3:
+        return str(type(v).__name__)
+    if isinstance(v, (list, tuple)):
+        return [_plain(x, depth + 1) for x in v[:60]]
+    if isinstance(v, dict):
+        return {str(k): _plain(x, depth + 1) for k, x in list(v.items())[:60]}
+    if hasattr(v, "__dict__") and not callable(v):
+        return {"_cls": type(v).__name__, **{str(k): _plain(x, depth + 1) for k, x in list(vars(v).items())[:20]}}
+    return type(v).__name__
+
+def _scene(code, setup, inject, spec):
+    import sys, copy
+    watch = spec.get("watch") or []
+    events, last, seen = [], [None], [0]
+
+    def snap(ns, n):
+        v = {k: _plain(ns[k]) for k in watch if k in ns}
+        cur = (json.dumps(v), n)
+        if cur != last[0] and len(events) < _TRACE_EVENTS:
+            last[0] = cur
+            events.append({"v": v, "n": n})
+
+    def tracer(fr, what, arg):
+        if fr.f_code.co_filename != "<your code>":
+            return None
+        seen[0] += 1
+        if seen[0] > _TRACE_LINES or len(events) >= _TRACE_EVENTS:
+            sys.settrace(None)
+            return None
+        snap(fr.f_globals, getattr(sys.stdout, "lines", 0))
+        return tracer
+
+    old = sys.gettrace()
+    sys.settrace(tracer)
+    try:
+        r = stage.run(code, setup, copy.deepcopy(inject))
+    finally:
+        sys.settrace(old)
+    snap(r.ns or {}, len(r.lines))
+    d = {"ev": events, "vars": {k: _plain((r.ns or {}).get(k)) for k in watch}, "lines": r.lines[:60], "error": r.error,
+         "tests": [], "calls": [], "evals": []}
+    if r.error:
+        return d
+    for fname, args in spec.get("calls") or []:
+        v, o, e = stage.call(r, fname, *copy.deepcopy(args))
+        d["calls"].append({"fn": fname, "args": args, "val": _plain(v), "out": o.strip()[:200], "error": e})
+    for src in spec.get("evals") or []:
+        v, o, e = stage.capture(lambda: eval(src, r.ns))
+        d["evals"].append({"val": _plain(v), "error": e})
+    for t in spec.get("tests") or []:
+        x = stage.run(code, setup, copy.deepcopy(t))
+        d["tests"].append({"in": t, "lines": x.lines[:20], "vars": {k: _plain((x.ns or {}).get(k)) for k in watch}, "error": x.error})
+    return d
+
+def _scene_json(code, setup, inject_json, spec_json):
+    try:
+        return json.dumps(_scene(code, setup, json.loads(inject_json), json.loads(spec_json)))
+    except BaseException as e:  # a scene is a bonus: it must never break the level
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        return json.dumps(None)

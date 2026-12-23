@@ -152,5 +152,5 @@
     ctx.fillText(msg, w / 2, h / 2); ctx.textAlign = "left";
   }
 
-  window.StageView = { renderGrid, renderGame, renderPgz, renderIdle, drawHero, W, H, TILE };
+  window.StageView = { heroColor, renderGrid, renderGame, renderPgz, renderIdle, drawHero, W, H, TILE };
 })();

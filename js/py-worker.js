@@ -18,6 +18,11 @@ self.onmessage = async (ev) => {
       const json = fn(m.code, m.setup || "", m.check || "", m.mode || "console", JSON.stringify(m.inject || null));
       fn.destroy();
       self.postMessage({ type: "result", id: m.id, res: JSON.parse(json) });
+    } else if (m.type === "scene") {
+      const fn = py.globals.get("_scene_json");
+      const json = fn(m.code, m.setup || "", JSON.stringify(m.inject || null), JSON.stringify(m.spec || {}));
+      fn.destroy();
+      self.postMessage({ type: "scene", id: m.id, res: JSON.parse(json) });
     } else if (m.type === "frame") {
       const fn = py.globals.get("_frame");
       const json = fn(JSON.stringify({ held: m.held || [], pressed: m.pressed || [], clicks: m.clicks || [] }));
