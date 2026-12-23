@@ -137,7 +137,19 @@ def _run_level(code, setup, check, mode, inject_json="null"):
 def _frame(js):
     ev = json.loads(js)
     cmds, printed, err, snd = stage.frame(_live, ev["held"], ev["pressed"], [tuple(c) for c in ev["clicks"]])
-    return json.dumps({"cmds": cmds, "out": printed, "error": err, "sounds": snd, "size": stage.size(_live)})
+    res = {"cmds": cmds, "out": printed, "error": err, "sounds": snd, "size": stage.size(_live)}
+    if getattr(_live, "mini", None):
+        res["mini"] = {"state": _live.mini.state, "score": _live.mini.score, "used": _live.kid.events[-20:]}
+        _live.kid.events.clear()
+    return json.dumps(res)
+
+def _start_mini(js):
+    """Start a mini-game that runs on the player's own level code."""
+    global _live
+    import minigames
+    o = json.loads(js)
+    _live = minigames.start(o["n"], o["parts"], o["player"], o["day"])
+    return json.dumps({"ok": True})
 
 def _set_images(js):
     stage.IMAGES.clear()

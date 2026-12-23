@@ -193,6 +193,9 @@ PG_COLORS = {
     "sienna": (160, 82, 45), "wheat": (245, 222, 179), "ivory": (255, 255, 240), "lavender": (230, 230, 250),
     "darkred": (139, 0, 0), "darkviolet": (148, 0, 211), "slateblue": (106, 90, 205), "indianred": (205, 92, 92),
     "yellowgreen": (154, 205, 50), "darkslategray": (47, 79, 79), "saddlebrown": (139, 69, 19), "goldenrod": (218, 165, 32),
+    "lime": (0, 255, 0), "lightgreen": (144, 238, 144), "crimson": (220, 20, 60), "royalblue": (65, 105, 225),
+    "cornflowerblue": (100, 149, 237), "peru": (205, 133, 63), "peachpuff": (255, 218, 185), "slategray": (112, 128, 144),
+    "mediumpurple": (147, 112, 219), "indigo": (75, 0, 130), "teal": (0, 128, 128), "silver": (192, 192, 192), "olive": (128, 128, 0),
 }
 
 

@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -54,6 +54,8 @@ const BADGES = [
   { id: "designer", icon: "💡", name: "Game Designer", desc: "Suggest a new level idea", test: (p) => !!p.suggested },
   { id: "bosses", icon: "👾", name: "Boss Hunter", desc: "Beat 3 world bosses", test: (p) => LEVELS.filter((l) => l.boss && done(p, l.id)).length >= 3 },
   { id: "warm", icon: "🧪", name: "Lab Rat", desc: "Try 5 warm-ups", test: (p) => Object.values(p.levels).filter((l) => l.warmed).length >= 5 },
+  { id: "arcade", icon: "🕹️", name: "Arcade Player", desc: "Beat a mini-game that runs on your code", test: (p) => Object.values(p.minis || {}).some((m) => m.won) },
+  { id: "arcade9", icon: "🏆", name: "Arcade Champion", desc: "Beat all 9 mini-games", test: (p) => WORLDS.every((w) => ((p.minis || {})[w.n] || {}).won) },
   { id: "legend", icon: "👑", name: "Code Legend", desc: "Beat the final boss", test: (p) => done(p, "final-boss") },
 ];
 
@@ -101,14 +103,14 @@ class Py {
     try {
       if (!this.srcs) {
         const get = (u) => fetch(u + "?v=" + VERSION).then((r) => { if (!r.ok) throw new Error(u); return r.text(); });
-        const [a, b] = await Promise.all([get("py/stage.py"), get("py/runner.py")]);
-        this.srcs = { a, b };
+        const [a, b, c] = await Promise.all([get("py/stage.py"), get("py/runner.py"), get("py/minigames.py")]);
+        this.srcs = { a, b, c };
       }
       this.w = new Worker("js/py-worker.js?v=" + VERSION, { type: "module" });
       this.ready = new Promise((res, rej) => { this._res = res; this._rej = rej; });
       this.w.onmessage = (e) => this.onMsg(e.data);
       this.w.onerror = (e) => { this._rej && this._rej(e.message); };
-      this.w.postMessage({ type: "init", indexURL: PYODIDE_URL, stageSrc: this.srcs.a, runnerSrc: this.srcs.b, images: window.CQAssets ? CQAssets.sizes() : {} });
+      this.w.postMessage({ type: "init", indexURL: PYODIDE_URL, stageSrc: this.srcs.a, runnerSrc: this.srcs.b, miniSrc: this.srcs.c, images: window.CQAssets ? CQAssets.sizes() : {} });
       await this.ready;
       this.status = "ready";
     } catch (e) {
@@ -142,6 +144,7 @@ class Py {
   }
   run(o, ms = 8000) { return this.call({ type: "run", ...o }, ms); }
   scene(o, ms = 5000) { return this.call({ type: "scene", ...o }, ms); }
+  mini(o) { return this.call({ type: "mini", ...o }, 8000); }
   frame(held, pressed, clicks) { return this.call({ type: "frame", held, pressed, clicks }, 2500); }
 }
 const py = new Py();
@@ -153,12 +156,12 @@ function go(screen, extra = {}) {
   stopLevel();
   Object.assign(S, { screen }, extra);
   window.scrollTo(0, 0);
-  ({ profiles: renderProfiles, map: renderMap, level: renderLevel, parent: renderParent }[screen])();
+  ({ profiles: renderProfiles, map: renderMap, level: renderLevel, mini: renderMini, parent: renderParent }[screen])();
 }
 py.on((st) => {
   const el = $("#boot-status");
   if (el) el.innerHTML = bootText(st);
-  if (S.screen === "level" && L) L.onPyStatus(st);
+  if ((S.screen === "level" || S.screen === "mini") && L) L.onPyStatus(st);
 });
 function bootText(st) {
   return st === "ready" ? "🐍 Python is ready!" : st === "error" ? "⚠️ Python couldn't load. Check the internet and refresh the page." : "🐍 Warming up Python…";
@@ -236,7 +239,7 @@ let lastInput = Date.now();
 setInterval(() => {
   const p = P();
   if (!p || document.hidden || Date.now() - lastInput > 60000) return;
-  if (S.screen !== "level" && S.screen !== "map") return;
+  if (!["level", "map", "mini"].includes(S.screen)) return;
   p.time[today()] = (p.time[today()] || 0) + 15;
   if (S.screen === "level" && S.levelId && S.levelId !== "free") lv(p, S.levelId).time += 15;
   p.lastActive = Date.now();
@@ -370,6 +373,13 @@ function renderMap() {
       wrap.insertAdjacentHTML("beforeend", `<div class="nlabel">${b.disabled ? (isBoss ? "BOSS" : "") : isBoss ? (l.id === "final-boss" ? "FINAL BOSS" : "BOSS") : esc(l.title)}</div>`);
       nodes.appendChild(wrap);
     });
+    const mg = miniOf(w.n);
+    if (mg) {
+      const ok = miniOpen(p, w.n), rec = (p.minis || {})[w.n] || {}, wrap = document.createElement("div"); wrap.className = "node-wrap";
+      wrap.innerHTML = `<button class="node mini${rec.won ? " done" : ""}" ${ok ? "" : "disabled"} title="${ok ? esc(mg.name) : "Beat this world's boss to unlock its mini-game"}"><span class="num">PLAY</span><span class="ntype">${ok ? mg.icon : "🔒"}</span><span class="nstars" style="color:var(--accent)">${rec.won ? "🏆" : ""}</span></button><div class="nlabel">${ok ? esc(mg.name) : "MINI-GAME"}</div>`;
+      $("button", wrap).onclick = () => go("mini", { miniN: w.n });
+      nodes.appendChild(wrap);
+    }
     worlds.appendChild(sec);
   });
   $("#m-switch").onclick = () => go("profiles");
@@ -757,6 +767,137 @@ function renderLevel() {
   L = new LevelCtl(p, lvl, st);
 }
 
+// ------------------------------------------------------------------ mini-games (one after each boss)
+const miniOf = (n) => (window.CQ_MINIS || []).find((m) => m.world === n);
+const bossOf = (n) => LEVELS.find((l) => l.world === n && l.boss);
+const miniOpen = (p, n) => !!p.unlockAll || done(p, bossOf(n).id);
+function renderMini() {
+  const p = P(), mg = miniOf(S.miniN); if (!p) return go("profiles");
+  if (!mg || !miniOpen(p, mg.world)) return go("map");
+  const w = WORLDS[mg.world - 1];
+  app.innerHTML = `
+  <div class="topbar">
+    <button class="btn small" id="mg-back">◀ Map</button>
+    <div><div style="font-weight:900;font-size:19px">${mg.icon} ${esc(mg.name)} <span class="typetag">🕹️ Mini-game</span></div><div class="note">World ${w.n}: ${w.name}</div></div>
+    <span class="spacer"></span>${muteBtn()}
+    <button class="btn go" id="mg-run">⏳ LOADING</button>
+  </div>
+  <div class="mini-page">
+    <section class="mini-left">
+      <div class="stage-wrap" id="stage-wrap" tabindex="0"><canvas id="stage" width="640" height="480"></canvas><div class="stage-overlay hidden" id="stage-overlay"></div></div>
+      <div id="feedback"></div>
+      <div class="mini-tip">💡 <b>Try this:</b> ${esc(mg.tip)} Then press ▶ RESTART.</div>
+    </section>
+    <section class="mini-parts"><h3>⚡ THIS GAME RUNS ON YOUR CODE</h3><p class="note">Watch these light up while you play. You can change them here. Your finished levels stay the way they are.</p><div id="mg-parts"></div></section>
+  </div>`;
+  L = new MiniCtl(p, mg);
+}
+class MiniCtl {
+  constructor(p, mg) {
+    this.p = p; this.mg = mg; this.alive = true; this.token = 0; this.keys = new Set(); this.pressed = [];
+    p.minis = p.minis || {}; this.rec = p.minis[mg.world] = p.minis[mg.world] || { won: false, best: 0, code: {} }; this.rec.code = this.rec.code || {};
+    this.ctx = $("#stage").getContext("2d"); this.parts = {};
+    $("#mg-back").onclick = () => go("map"); $("#mg-run").onclick = () => this.play(); bindMute();
+    const sw = $("#stage-wrap");
+    this.kd = (e) => {
+      if (document.activeElement !== sw) return;
+      const k = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "space", Enter: "return" }[e.key]; if (!k) return;
+      e.preventDefault();
+      if (e.type === "keydown") { if (!e.repeat) this.pressed.push(k); this.keys.add(k); } else this.keys.delete(k);
+    };
+    addEventListener("keydown", this.kd); addEventListener("keyup", this.kd);
+    sw.addEventListener("blur", () => this.keys.clear()); sw.addEventListener("mousedown", () => sw.focus());
+    StageView.renderIdle(this.ctx, "Getting your code ready...");
+    this.onPyStatus(py.status);
+  }
+  destroy() { this.saveParts(); this.alive = false; this.token++; removeEventListener("keydown", this.kd); removeEventListener("keyup", this.kd); }
+  onPyStatus(s) {
+    if (!this.alive) return;
+    const b = $("#mg-run"), ov = $("#stage-overlay"), ok = s === "ready";
+    b.disabled = !ok; b.textContent = ok ? (this.played ? "▶ RESTART" : "▶ PLAY") : s === "error" ? "⚠️ NO PYTHON" : "⏳ LOADING";
+    ov.classList.toggle("hidden", ok); ov.textContent = s === "error" ? "⚠️ Python couldn't load. Check the internet and refresh." : "🐍 Warming up Python…";
+    if (ok && !this.loaded) { this.loaded = true; this.loadParts().then(() => this.alive && this.play()); }
+  }
+  // Use the player's saved code when it passes its level's check. If not, use a working example.
+  async loadParts() {
+    $("#mg-run").disabled = true;
+    for (const part of this.mg.parts) {
+      const lvl = LEVELS[LEVEL_INDEX[part.id]], st = this.p.levels[part.id], ex = (window.CQ_MINI_EXAMPLES || {})[part.id];
+      let mine = null;
+      if (st && st.done && st.code) {
+        try { const r = await py.run({ code: st.code, setup: lvl.setup || "", check: lvl.check || "", mode: lvl.mode, inject: lvl.inject || null }, 15000); if (r.ok) mine = st.code; } catch (e) {}
+        if (!this.alive) return;
+      }
+      if (!mine && !ex) continue;
+      const base = mine || ex, own = !!mine, tweak = this.rec.code[part.id];
+      const card = document.createElement("div"); card.className = "mp";
+      card.innerHTML = `<div class="mp-head"><b>${lvl.num} ${esc(lvl.title)}</b><span class="mp-tag${own ? "" : " ex"}">${own ? "your code" : "example code"}</span><button class="btn small mp-reset" title="Put back the code from the level">↺</button></div>
+        <div class="mp-why">${esc(part.why)}</div><div class="mp-ed"></div><div class="mp-live"></div>`;
+      $("#mg-parts").appendChild(card);
+      const x = this.parts[part.id] = { card, base, setup: lvl.setup || "", live: $(".mp-live", card) };
+      x.ed = makeEditor($(".mp-ed", card), tweak ?? base, { onRun: () => this.play(), onChange: () => { x.changed = true; card.classList.toggle("tweaked", x.ed.get() !== base); } });
+      card.classList.toggle("tweaked", (tweak ?? base) !== base);
+      $(".mp-reset", card).onclick = () => { x.ed.set(base); x.changed = true; };
+    }
+    if (this.alive) $("#mg-run").disabled = false;
+  }
+  saveParts() {
+    for (const [id, x] of Object.entries(this.parts)) { const c = x.ed.get(); if (c !== x.base) this.rec.code[id] = c; else delete this.rec.code[id]; }
+    save();
+  }
+  feedback(kind, html) { $("#feedback").innerHTML = html ? `<div class="feedback ${kind}">${html}</div>` : ""; }
+  // Light up the piece of code the game just used.
+  light(ev) {
+    const x = this.parts[ev.id]; if (!x) return;
+    x.live.innerHTML = ev.error ? `<span class="err">🐞 ${esc(ev.error)}</span>` : `▶ ${ev.what ? `<code>${esc(ev.what)}</code>` : "ran"}${ev.out ? ` → <b>${esc(ev.out)}</b>` : ""}`;
+    x.card.classList.toggle("bad", !!ev.error);
+    if (ev.error) { this.bad = this.bad || {}; if (!this.bad[ev.id]) { this.bad[ev.id] = 1; const l = LEVELS[LEVEL_INDEX[ev.id]]; this.feedback("bad", `🐞 The game got stuck on your code from <b>${l.num} ${esc(l.title)}</b>. Fix it (or press ↺) and restart.`); const m = /^Line (\d+):/.exec(ev.error); if (m) x.ed.mark(+m[1]); } }
+    clearTimeout(x.off); x.card.classList.add("lit");
+    // while playing, bring the running code into view (never while they're typing)
+    const box = $(".mini-parts"), now = performance.now();
+    if (box && document.activeElement === $("#stage-wrap") && now - (this.scrolled || 0) > 1500 && box.scrollHeight > box.clientHeight) {
+      const b = box.getBoundingClientRect(), c = x.card.getBoundingClientRect();
+      if (c.top < b.top || c.bottom > b.bottom) { this.scrolled = now; box.scrollTo({ top: box.scrollTop + c.top - b.top - 40, behavior: "smooth" }); }
+    }
+    x.off = setTimeout(() => x.card.classList.remove("lit"), 900);
+  }
+  async play() {
+    if (py.status !== "ready" || !this.alive) return;
+    const token = ++this.token; this.played = true; this.bad = null; this.keys.clear(); this.pressed = [];
+    this.saveParts(); this.feedback("", ""); $("#mg-run").textContent = "▶ RESTART";
+    Object.values(this.parts).forEach((x) => { x.live.innerHTML = ""; x.card.classList.remove("bad"); });
+    const parts = {}; for (const [id, x] of Object.entries(this.parts)) parts[id] = { code: x.ed.get(), setup: x.setup };
+    const slow = `Your code ran for too long, so I stopped it. Did you change a while loop so it never ends? Fix it (or press ↺). Python is restarting.`;
+    try { await py.mini({ n: this.mg.world, parts, player: this.p.name, day: new Date().toLocaleDateString("en-US", { weekday: "long" }) }); }
+    catch (e) { if (this.alive && token === this.token) this.feedback("bad", `🐞 ${e.timeout ? slow : "The game couldn't start. Press RESTART to try again."}`); return; }
+    if (!this.alive || token !== this.token) return;
+    const sw = $("#stage-wrap"); sw.focus({ preventScroll: true });
+    let last = performance.now(), state = "title";
+    while (this.alive && token === this.token) {
+      let r; const pressed = this.pressed.splice(0);
+      try { r = await py.frame([...this.keys], pressed, []); }
+      catch (e) { if (this.alive && token === this.token) this.feedback("bad", `🐞 ${e.timeout ? slow : "The game stopped. Press RESTART to try again."}`); return; }
+      if (!this.alive || token !== this.token) return;
+      $("#stage").style.aspectRatio = "640 / 480"; StageView.renderPgz(this.ctx, r.cmds);
+      (r.sounds || []).forEach((n) => CQAssets.play(n, Sound.muted));
+      const m = r.mini || {}; (m.used || []).forEach((ev) => this.light(ev));
+      if (r.error) { this.feedback("bad", `🐞 The game got stuck: ${esc(r.error.replace(/^Line \d+: */, ""))} Check the code you changed, or press ↺ to put it back.`); return; }
+      if (m.state !== state) { state = m.state; if (state === "win") this.won(m.score); }
+      const now = performance.now(), wait = 1000 / 60 - (now - last);
+      if (wait > 1) await new Promise((res) => setTimeout(res, wait));
+      last = performance.now();
+    }
+  }
+  won(score) {
+    const p = this.p, first = !this.rec.won, best = Math.round(+score || 0) > (this.rec.best || 0), old = rankOf(p.xp);
+    this.rec.won = true; if (best) this.rec.best = Math.round(+score);
+    if (first) p.xp += 100;
+    const nb = awardBadges(p); checkRewards(p); save(); confetti();
+    this.feedback("good", `🏆 You won a game that runs on <b>your own code</b>!${first ? " <b>+100 XP</b>" : ""}${best ? ` Best score: ${this.rec.best}` : ""}${rankOf(p.xp) > old ? ` ⬆️ Rank up: ${RANKS[rankOf(p.xp)].name}!` : ""}`);
+    if (nb.length) toast(`🏅 New badge: ${nb[0].name}!`);
+  }
+}
+
 class LevelCtl {
   constructor(p, lvl, st) {
     this.p = p; this.lvl = lvl; this.st = st; this.alive = true;
@@ -1095,6 +1236,7 @@ class LevelCtl {
     const idx = LEVEL_INDEX[this.lvl.id], next = LEVELS[idx + 1];
     const worldFinished = next && next.world !== this.lvl.world;
     confetti(); Sound.win();
+    const mg = this.lvl.boss && miniOf(this.lvl.world);
     const m = modal(`
       <h2>${this.lvl.id === "final-boss" ? "👑 YOU BEAT CODE QUEST! 👑" : this.lvl.boss ? `👾 BOSS DEFEATED! WORLD ${this.lvl.world} COMPLETE! 🎉` : worldFinished ? `🎉 WORLD ${this.lvl.world} COMPLETE! 🎉` : "LEVEL COMPLETE!"}</h2>
       <div class="stars-big" style="color:var(--accent)">${[0, 1, 2].map((i) => `<span>${i < stars ? "★" : "☆"}</span>`).join("")}</div>
@@ -1105,13 +1247,16 @@ class LevelCtl {
       ${newRank > oldRank ? `<div style="margin-top:14px;font-size:18px;font-weight:900">⬆️ RANK UP: <span style="color:var(--accent)">${RANKS[newRank].name}</span>!${HERO_COLORS.some((c) => c.rank === newRank) ? `<br><span class="note">New hero color unlocked! 🎨</span>` : ""}</div>` : ""}
       ${newBadges.map((b) => `<div style="margin-top:12px;font-size:17px;font-weight:800">${b.icon} New badge: ${b.name}</div>`).join("")}
       ${newRewards.map((r) => `<div class="reward-banner" style="margin-top:14px">🎁 YOU EARNED A REWARD: <span style="color:var(--accent)">${esc(r.text)}</span><br><span class="note">Go tell a grown-up!</span></div>`).join("")}
+      ${mg ? `<div class="mini-promo">${mg.icon} <b>Mini-game unlocked: ${esc(mg.name)}!</b><br><span class="note">It runs on the code YOU wrote in this world.</span></div>` : ""}
       <div class="modal-actions">
         <button class="btn" id="c-stay">Stay here</button>
         <button class="btn" id="c-map">Map</button>
-        ${next ? `<button class="btn primary" id="c-next">Next level ▶</button>` : ""}
+        ${next ? `<button class="btn${mg ? "" : " primary"}" id="c-next">Next level ▶</button>` : ""}
+        ${mg ? `<button class="btn primary" id="c-mini">🕹️ Play it!</button>` : ""}
       </div>`, { dismiss: false });
     $("#c-stay", m).onclick = closeModal;
     $("#c-map", m).onclick = () => go("map");
+    if (mg) $("#c-mini", m).onclick = () => go("mini", { miniN: mg.world });
     if (next) $("#c-next", m).onclick = () => go("level", { levelId: next.id });
     this.sessionHints = 0; this.sessionFails = 0; this.updateHintBtn();
   }
