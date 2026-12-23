@@ -103,20 +103,6 @@
     bubble(ctx, f.s, hx, hy);
   }
 
-  function renderGame(ctx, cmds, opts = {}) {
-    const t = performance.now();
-    ctx.fillStyle = "#14204a"; ctx.fillRect(0, 0, W, H);
-    for (const c of cmds) {
-      const k = c[0];
-      if (k === "clear") { ctx.fillStyle = c[1]; ctx.fillRect(0, 0, W, H); }
-      else if (k === "rect") { ctx.fillStyle = c[5]; ctx.fillRect(c[1], c[2], c[3], c[4]); }
-      else if (k === "circle") { ctx.fillStyle = c[4]; ctx.beginPath(); ctx.arc(c[1], c[2], Math.max(0, c[3]), 0, Math.PI * 2); ctx.fill(); }
-      else if (k === "text") { ctx.fillStyle = c[4]; ctx.font = `bold ${c[5]}px Nunito, sans-serif`; ctx.textBaseline = "top"; ctx.fillText(c[1], c[2], c[3]); ctx.textBaseline = "alphabetic"; }
-      else if (k === "hero") drawHero(ctx, Math.round(c[1]), Math.round(c[2]), heroColor(c[3], opts.heroColor, t));
-      else if (k === "coin") drawCoin(ctx, c[1], c[2], 12, t);
-    }
-  }
-
   // Pygame Zero frame. Like the real thing, the screen is NOT wiped between frames
   // unless the game calls screen.clear() or screen.fill().
   const ANCHOR = { topleft: ["left", "top"], center: ["center", "middle"], midtop: ["center", "top"], midbottom: ["center", "bottom"],
@@ -152,5 +138,5 @@
     ctx.fillText(msg, w / 2, h / 2); ctx.textAlign = "left";
   }
 
-  window.StageView = { heroColor, renderGrid, renderGame, renderPgz, renderIdle, drawHero, W, H, TILE };
+  window.StageView = { heroColor, renderGrid, renderPgz, renderIdle, drawHero, W, H, TILE };
 })();

@@ -100,9 +100,11 @@ def _range_tip(code):
                             f"With elif you often don't need it: elif only runs when the questions above were all No.")
     return ""
 
-def _run_level(code, setup, check, mode, inject_json="null"):
+# The page calls these with one JSON text and gets one JSON text back.
+def _run_level(js):
     global _live
-    inject = json.loads(inject_json)
+    o = json.loads(js)
+    code, setup, check, mode, inject = o["code"], o.get("setup") or "", o.get("check") or "", o.get("mode") or "console", o.get("inject")
     r = stage.run(code, setup, inject)
     _live = r
     res = {"out": r.out, "error": r.error, "ok": None, "msg": "",
@@ -232,9 +234,10 @@ def _scene(code, setup, inject, spec):
         d["tests"].append({"in": t, "lines": x.lines[:20], "vars": {k: _plain((x.ns or {}).get(k)) for k in watch}, "error": x.error})
     return d
 
-def _scene_json(code, setup, inject_json, spec_json):
+def _scene_json(js):
+    o = json.loads(js)
     try:
-        return json.dumps(_scene(code, setup, json.loads(inject_json), json.loads(spec_json)))
+        return json.dumps(_scene(o["code"], o.get("setup") or "", o.get("inject"), o.get("spec") or {}))
     except BaseException as e:  # a scene is a bonus: it must never break the level
         if isinstance(e, KeyboardInterrupt):
             raise

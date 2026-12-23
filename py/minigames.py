@@ -124,7 +124,7 @@ def text(s, x, y, size=28, color="white", anchor="center"):
 
 
 def rect(x, y, w, h, color):
-    screen.draw.filled_rect(Rect(x, y, w, h), color)
+    stage.P["cmds"].append(["frect", int(x), int(y), int(w), int(h), stage._pc(color)])
 
 
 def pic(name, x, y):

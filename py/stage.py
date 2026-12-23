@@ -1,7 +1,8 @@
 # Code Quest engine: the "stage" the kids' Python code talks to.
 # Grid mode: a 16x12 tile world with a hero, coins, walls, a goal flag and paint.
-# Game mode: the kid writes update(), called 30 times a second, and draws with pixels.
+# Game mode: real Pygame Zero code. update() and draw() run 60 times a second.
 import sys, io, math, random, traceback, builtins
+from functools import lru_cache
 
 COLS, ROWS, TILE = 16, 12, 20
 WIDTH, HEIGHT = 320, 240
@@ -200,6 +201,14 @@ PG_COLORS = {
 
 
 def _pc(c):
+    try:
+        return _css_color(c)
+    except TypeError:  # a list can't be cached
+        return _css_color.__wrapped__(c)
+
+
+@lru_cache(maxsize=1024)
+def _css_color(c):
     """Pygame Zero color (name, (r, g, b) or '#rrggbb') -> CSS color."""
     if isinstance(c, (tuple, list)) and len(c) in (3, 4) and all(isinstance(v, (int, float)) for v in c):
         return "rgb(%d,%d,%d)" % tuple(int(max(0, min(255, v))) for v in c[:3])

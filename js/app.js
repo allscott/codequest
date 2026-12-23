@@ -1,7 +1,7 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
@@ -124,7 +124,7 @@ class Py {
     if (m.type === "fatal" && !p) return this._rej && this._rej(m.error);
     if (!p) return;
     clearTimeout(p.timer); this.pending.delete(m.id);
-    if (m.type === "fatal") p.rej({ fatal: m.error }); else p.res(m.res);
+    if (m.type === "fatal") p.rej({ fatal: m.error }); else p.res(JSON.parse(m.json));
   }
   restart() {
     try { this.w && this.w.terminate(); } catch (e) {}
@@ -132,20 +132,20 @@ class Py {
     this.pending.clear();
     this.start();
   }
-  async call(msg, timeout) {
+  async call(type, o, timeout) {
     if (this.status === "error") throw { fatal: "Python couldn't load. Check the internet connection and refresh." };
     await this.ready;
     return new Promise((res, rej) => {
       const id = ++this.seq;
       const timer = setTimeout(() => { this.pending.delete(id); rej({ timeout: true }); this.restart(); }, timeout);
       this.pending.set(id, { res, rej, timer });
-      this.w.postMessage({ ...msg, id });
+      this.w.postMessage({ type, id, json: JSON.stringify(o) });
     });
   }
-  run(o, ms = 8000) { return this.call({ type: "run", ...o }, ms); }
-  scene(o, ms = 5000) { return this.call({ type: "scene", ...o }, ms); }
-  mini(o) { return this.call({ type: "mini", ...o }, 8000); }
-  frame(held, pressed, clicks) { return this.call({ type: "frame", held, pressed, clicks }, 2500); }
+  run(o, ms = 8000) { return this.call("run", o, ms); }
+  scene(o, ms = 5000) { return this.call("scene", o, ms); }
+  mini(o) { return this.call("mini", o, 8000); }
+  frame(held, pressed, clicks) { return this.call("frame", { held, pressed, clicks }, 2500); }
 }
 const py = new Py();
 
@@ -767,6 +767,53 @@ function renderLevel() {
   L = new LevelCtl(p, lvl, st);
 }
 
+// ------------------------------------------------------------------ running games
+const nextFrame = () => new Promise(requestAnimationFrame);
+// Arrow keys and friends, only while the game screen is selected. "extra" adds more keys, plus a-z and 0-9.
+class GameKeys {
+  constructor(screen, active, extra = null) {
+    const names = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "space", Enter: "return", ...extra };
+    this.held = new Set(); this.pressed = [];
+    this.on = (e) => {
+      if (document.activeElement !== screen || !active()) return;
+      const k = names[e.key] || (extra && /^[a-z0-9]$/i.test(e.key) ? e.key.toLowerCase() : null);
+      if (!k) return;
+      e.preventDefault();
+      if (e.type === "keydown") { if (!e.repeat) this.pressed.push(k); this.held.add(k); } else this.held.delete(k);
+    };
+    addEventListener("keydown", this.on); addEventListener("keyup", this.on);
+    screen.addEventListener("blur", () => this.held.clear());
+    screen.addEventListener("mousedown", () => screen.focus());
+  }
+  clear() { this.held.clear(); this.pressed = []; }
+  destroy() { removeEventListener("keydown", this.on); removeEventListener("keyup", this.on); }
+}
+// Play the game Python has loaded: 60 steps a second, in time with the screen so movement stays smooth.
+// alive() says when to stop, draw(r) shows a frame and returns false to stop, fail(e) handles a frozen game.
+async function playFrames(ctx, keys, clicks, alive, draw, fail) {
+  const STEP = 1000 / 60;
+  let last = -STEP;
+  while (alive()) {
+    const now = await nextFrame();
+    if (now - last < STEP - 1.5) continue;  // a screen faster than 60 Hz: wait for its next refresh
+    last = Math.max(last + STEP, now - STEP);
+    let r;
+    try { r = await py.frame([...keys.held], keys.pressed.splice(0), clicks.splice(0)); } catch (e) { if (alive()) fail(e); return; }
+    if (!alive()) return;
+    const [w, h] = r.size, c = ctx.canvas;
+    if (c.width !== w || c.height !== h) sizeStage(w, h);
+    StageView.renderPgz(ctx, r.cmds);
+    r.sounds.forEach((n) => CQAssets.play(n, Sound.muted));
+    if (draw(r) === false) return;
+  }
+}
+function sizeStage(w, h) {
+  const c = $("#stage");
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  c.style.aspectRatio = `${w} / ${h}`;
+  c.style.imageRendering = w > 400 ? "auto" : "pixelated";
+}
+
 // ------------------------------------------------------------------ mini-games (one after each boss)
 const miniOf = (n) => (window.CQ_MINIS || []).find((m) => m.world === n);
 const bossOf = (n) => LEVELS.find((l) => l.world === n && l.boss);
@@ -794,23 +841,15 @@ function renderMini() {
 }
 class MiniCtl {
   constructor(p, mg) {
-    this.p = p; this.mg = mg; this.alive = true; this.token = 0; this.keys = new Set(); this.pressed = [];
+    this.p = p; this.mg = mg; this.alive = true; this.token = 0;
     p.minis = p.minis || {}; this.rec = p.minis[mg.world] = p.minis[mg.world] || { won: false, best: 0, code: {} }; this.rec.code = this.rec.code || {};
     this.ctx = $("#stage").getContext("2d"); this.parts = {};
     $("#mg-back").onclick = () => go("map"); $("#mg-run").onclick = () => this.play(); bindMute();
-    const sw = $("#stage-wrap");
-    this.kd = (e) => {
-      if (document.activeElement !== sw) return;
-      const k = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "space", Enter: "return" }[e.key]; if (!k) return;
-      e.preventDefault();
-      if (e.type === "keydown") { if (!e.repeat) this.pressed.push(k); this.keys.add(k); } else this.keys.delete(k);
-    };
-    addEventListener("keydown", this.kd); addEventListener("keyup", this.kd);
-    sw.addEventListener("blur", () => this.keys.clear()); sw.addEventListener("mousedown", () => sw.focus());
+    this.keys = new GameKeys($("#stage-wrap"), () => true);
     StageView.renderIdle(this.ctx, "Getting your code ready...");
     this.onPyStatus(py.status);
   }
-  destroy() { this.saveParts(); this.alive = false; this.token++; removeEventListener("keydown", this.kd); removeEventListener("keyup", this.kd); }
+  destroy() { this.saveParts(); this.alive = false; this.token++; this.keys.destroy(); }
   onPyStatus(s) {
     if (!this.alive) return;
     const b = $("#mg-run"), ov = $("#stage-overlay"), ok = s === "ready";
@@ -849,7 +888,8 @@ class MiniCtl {
   // Light up the piece of code the game just used.
   light(ev) {
     const x = this.parts[ev.id]; if (!x) return;
-    x.live.innerHTML = ev.error ? `<span class="err">🐞 ${esc(ev.error)}</span>` : `▶ ${ev.what ? `<code>${esc(ev.what)}</code>` : "ran"}${ev.out ? ` → <b>${esc(ev.out)}</b>` : ""}`;
+    const live = ev.error ? `<span class="err">🐞 ${esc(ev.error)}</span>` : `▶ ${ev.what ? `<code>${esc(ev.what)}</code>` : "ran"}${ev.out ? ` → <b>${esc(ev.out)}</b>` : ""}`;
+    if (live !== x.shown) x.live.innerHTML = x.shown = live;  // only touch the page when something changed
     x.card.classList.toggle("bad", !!ev.error);
     if (ev.error) { this.bad = this.bad || {}; if (!this.bad[ev.id]) { this.bad[ev.id] = 1; const l = LEVELS[LEVEL_INDEX[ev.id]]; this.feedback("bad", `🐞 The game got stuck on your code from <b>${l.num} ${esc(l.title)}</b>. Fix it (or press ↺) and restart.`); const m = /^Line (\d+):/.exec(ev.error); if (m) x.ed.mark(+m[1]); } }
     clearTimeout(x.off); x.card.classList.add("lit");
@@ -863,30 +903,21 @@ class MiniCtl {
   }
   async play() {
     if (py.status !== "ready" || !this.alive) return;
-    const token = ++this.token; this.played = true; this.bad = null; this.keys.clear(); this.pressed = [];
+    const token = ++this.token; this.played = true; this.bad = null; this.keys.clear();
     this.saveParts(); this.feedback("", ""); $("#mg-run").textContent = "▶ RESTART";
-    Object.values(this.parts).forEach((x) => { x.live.innerHTML = ""; x.card.classList.remove("bad"); });
+    Object.values(this.parts).forEach((x) => { x.live.innerHTML = x.shown = ""; x.card.classList.remove("bad"); });
     const parts = {}; for (const [id, x] of Object.entries(this.parts)) parts[id] = { code: x.ed.get(), setup: x.setup };
     const slow = `Your code ran for too long, so I stopped it. Did you change a while loop so it never ends? Fix it (or press ↺). Python is restarting.`;
     try { await py.mini({ n: this.mg.world, parts, player: this.p.name, day: new Date().toLocaleDateString("en-US", { weekday: "long" }) }); }
     catch (e) { if (this.alive && token === this.token) this.feedback("bad", `🐞 ${e.timeout ? slow : "The game couldn't start. Press RESTART to try again."}`); return; }
     if (!this.alive || token !== this.token) return;
-    const sw = $("#stage-wrap"); sw.focus({ preventScroll: true });
-    let last = performance.now(), state = "title";
-    while (this.alive && token === this.token) {
-      let r; const pressed = this.pressed.splice(0);
-      try { r = await py.frame([...this.keys], pressed, []); }
-      catch (e) { if (this.alive && token === this.token) this.feedback("bad", `🐞 ${e.timeout ? slow : "The game stopped. Press RESTART to try again."}`); return; }
-      if (!this.alive || token !== this.token) return;
-      $("#stage").style.aspectRatio = "640 / 480"; StageView.renderPgz(this.ctx, r.cmds);
-      (r.sounds || []).forEach((n) => CQAssets.play(n, Sound.muted));
+    $("#stage-wrap").focus({ preventScroll: true });
+    let state = "title";
+    await playFrames(this.ctx, this.keys, [], () => this.alive && token === this.token, (r) => {
       const m = r.mini || {}; (m.used || []).forEach((ev) => this.light(ev));
-      if (r.error) { this.feedback("bad", `🐞 The game got stuck: ${esc(r.error.replace(/^Line \d+: */, ""))} Check the code you changed, or press ↺ to put it back.`); return; }
+      if (r.error) { this.feedback("bad", `🐞 The game got stuck: ${esc(r.error.replace(/^Line \d+: */, ""))} Check the code you changed, or press ↺ to put it back.`); return false; }
       if (m.state !== state) { state = m.state; if (state === "win") this.won(m.score); }
-      const now = performance.now(), wait = 1000 / 60 - (now - last);
-      if (wait > 1) await new Promise((res) => setTimeout(res, wait));
-      last = performance.now();
-    }
+    }, (e) => this.feedback("bad", `🐞 ${e.timeout ? slow : "The game stopped. Press RESTART to try again."}`));
   }
   won(score) {
     const p = this.p, first = !this.rec.won, best = Math.round(+score || 0) > (this.rec.best || 0), old = rankOf(p.xp);
@@ -904,7 +935,7 @@ class LevelCtl {
     this.sessionHints = 0; this.sessionFails = 0; this.wrong = 0;
     this.speed = +(localStorage.getItem("cq.speed") || 1);
     this.view = { kind: "idle", msg: "" };
-    this.keys = new Set(); this.gameOn = false; this.anim = 0;
+    this.gameOn = false; this.anim = 0;
     this.ctx = $("#stage").getContext("2d");
     this.scened = lvl.mode === "console" && lvl.type !== "predict" && !!window.CQScenes && !!CQScenes.get(lvl.id);
     this.phase = lvl.warmup && st && !st.warmed && !st.done && st.code == null ? "warmup" : "mission";
@@ -940,25 +971,14 @@ class LevelCtl {
     if ($("#wu-skip")) $("#wu-skip").onclick = (e) => { e.preventDefault(); this.startMission(); };
     if ($("#wu-again")) $("#wu-again").onclick = (e) => { e.preventDefault(); this.startWarmup(); };
     this.showPhase();
-    const sw = $("#stage-wrap");
-    this.kd = (e) => {
-      if (!this.gameOn || document.activeElement !== sw) return;
-      const named = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "space", Enter: "return", Escape: "escape", Shift: "lshift" };
-      const k = named[e.key] || (/^[a-z0-9]$/i.test(e.key) ? e.key.toLowerCase() : null);
-      if (!k) return;
-      e.preventDefault();
-      if (e.type === "keydown") { if (!e.repeat) this.pressed.push(k); this.keys.add(k); } else this.keys.delete(k);
-    };
-    this.pressed = []; this.clicks = [];
+    this.keys = new GameKeys($("#stage-wrap"), () => this.gameOn, { Escape: "escape", Shift: "lshift" });
+    this.clicks = [];
     $("#stage").addEventListener("mousedown", (e) => {
       if (this.scened) { this.skipScene = true; return; }
       if (!this.gameOn) return;
       const c = e.target, b = c.getBoundingClientRect();
       this.clicks.push([Math.round((e.clientX - b.left) * c.width / b.width), Math.round((e.clientY - b.top) * c.height / b.height)]);
     });
-    addEventListener("keydown", this.kd); addEventListener("keyup", this.kd);
-    sw.addEventListener("blur", () => this.keys.clear());
-    sw.addEventListener("mousedown", () => sw.focus());
     this.loop();
     this.onPyStatus(py.status);
     if (st && st.done && lvl.type !== "predict") this.feedback("info", `✅ You already beat this level with ${starsStr(st.stars)}. Replay it to practice or get more stars!`);
@@ -1007,7 +1027,7 @@ class LevelCtl {
     this.showInitial();
 
   }
-  destroy() { this.saveCode(); this.alive = false; this.gameOn = false; removeEventListener("keydown", this.kd); removeEventListener("keyup", this.kd); if (this.fit) removeEventListener("resize", this.fit); }
+  destroy() { this.saveCode(); this.alive = false; this.gameOn = false; this.keys.destroy(); if (this.fit) removeEventListener("resize", this.fit); }
   saveCode() {
     if (!this.alive || this.lvl.type === "predict" || this.phase === "warmup") return;
     if (this.lvl.free) this.p.freeCode = this.ed.get(); else this.st.code = this.ed.get();
@@ -1020,12 +1040,6 @@ class LevelCtl {
     else { ov.classList.remove("hidden"); ov.textContent = s === "error" ? "⚠️ Python couldn't load. Check the internet and refresh." : "🐍 Warming up Python…"; if (run) { run.disabled = true; run.textContent = s === "error" ? "⚠️ NO PYTHON" : "⏳ LOADING"; } this.view = { kind: "idle", msg: "" }; }
   }
   mode(code) { return this.lvl.mode === "auto" ? (/^\s*def\s+(update|draw)\s*\(/m.test(code) ? "game" : "grid") : this.lvl.mode; }
-  sizeCanvas(w, h) {
-    const c = $("#stage");
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    c.style.aspectRatio = `${w} / ${h}`;
-    c.style.imageRendering = w > 400 ? "auto" : "pixelated";
-  }
   scene() { return this.scened ? CQScenes.get(this.lvl.id, this.phase === "warmup") : null; }
   // Act out what the code really did. The scene is extra: if anything goes wrong here, the level still works.
   async playScene(code) {
@@ -1042,19 +1056,19 @@ class LevelCtl {
         if (!this.alive || token !== this.anim) return;
         k = this.skipScene ? 1 : Math.min(1, (performance.now() - t0) * this.speed / s.d);
         this.view = { kind: "scene", sc, s, k };
-        if (k < 1) await new Promise((r) => setTimeout(r, 16));
+        if (k < 1) await nextFrame();
       }
     }
     if (!this.skipScene) await new Promise((r) => setTimeout(r, 700 / this.speed));  // a moment to look at the result
   }
   async showInitial() {
     this.shownInitial = true;
-    if (this.scened) { this.sizeCanvas(640, 480); this.view = { kind: "scene", sc: this.scene(), s: null, k: 0 }; return; }
+    if (this.scened) { sizeStage(640, 480); this.view = { kind: "scene", sc: this.scene(), s: null, k: 0 }; return; }
     const m = this.mode(this.ed.get());
     if (m === "grid") {
-      this.sizeCanvas(320, 240);
+      sizeStage(320, 240);
       try { const r = await py.run({ code: "", setup: this.lvl.setup || "", mode: "grid" }); if (r.frames && r.frames[0]) this.view = { kind: "grid", f: r.frames[0], pos: r.frames[0].h }; } catch (e) {}
-    } else if (m === "game") { this.sizeCanvas(640, 480); this.view = { kind: "idle", msg: "Press ▶ RUN to start your game" }; }
+    } else if (m === "game") { sizeStage(640, 480); this.view = { kind: "idle", msg: "Press ▶ RUN to start your game" }; }
   }
   loop() {
     if (!this.alive) return;
@@ -1127,7 +1141,7 @@ class LevelCtl {
     if (this.lvl.free) { this.p.freeRuns = (this.p.freeRuns || 0) + 1; const nb = awardBadges(this.p); save(); if (nb.length) toast(`🏅 New badge: ${nb[0].name}!`); }
     else if (this.phase !== "warmup") { this.st.attempts++; save(); }
     if (res.out) this.print(esc(res.out.replace(/\n$/, "")));
-    if (mode === "grid" && res.frames && res.frames.length) { this.sizeCanvas(320, 240); await this.play(res.frames); }
+    if (mode === "grid" && res.frames && res.frames.length) { sizeStage(320, 240); await this.play(res.frames); }
     if (this.scened && py.status === "ready") { runBtn.disabled = false; await this.playScene(code); }
     if (!this.alive || runId !== this.runId) return;  // a newer run started while this one was still playing
     if (res.error) {
@@ -1195,30 +1209,19 @@ class LevelCtl {
   }
   async startGame(size) {
     const token = this.gameToken = (this.gameToken || 0) + 1;
-    this.gameOn = true; this.keys.clear(); this.pressed = []; this.clicks = [];
+    this.gameOn = true; this.keys.clear(); this.clicks.length = 0;
     const [w, h] = size || [800, 600];
-    this.sizeCanvas(w, h);
+    sizeStage(w, h);
     this.view = { kind: "pgz" };
     this.ctx.fillStyle = "#000"; this.ctx.fillRect(0, 0, w, h);
     $("#lv-stop").classList.remove("hidden");
-    const sw = $("#stage-wrap"); sw.focus();
+    $("#stage-wrap").focus();
     this.print(`<span class="ok">🎮 Game running! Click the screen, then use the keys.</span>`);
-    let lines = 0, last = performance.now();
-    while (this.gameOn && this.alive && token === this.gameToken) {
-      const pressed = this.pressed.splice(0), clicks = this.clicks.splice(0);
-      let r;
-      try { r = await py.frame([...this.keys], pressed, clicks); }
-      catch (e) { this.print(`🐞 ${e.timeout ? "update() or draw() took too long. Is there a loop inside that never ends?" : "The game stopped."}`, "err"); break; }
-      if (!this.gameOn || !this.alive || token !== this.gameToken) break;
-      if (r.size && (r.size[0] !== this.ctx.canvas.width || r.size[1] !== this.ctx.canvas.height)) this.sizeCanvas(r.size[0], r.size[1]);
-      StageView.renderPgz(this.ctx, r.cmds);
-      (r.sounds || []).forEach((n) => CQAssets.play(n, Sound.muted));
+    let lines = 0;
+    await playFrames(this.ctx, this.keys, this.clicks, () => this.gameOn && this.alive && token === this.gameToken, (r) => {
       if (r.out && lines < 300) { this.print(esc(r.out.replace(/\n$/, ""))); lines += r.out.split("\n").length; }
-      if (r.error) { this.print(`🐞 ${esc(r.error)}`, "err"); Sound.error(); const m = /^Line (\d+):/.exec(r.error); if (m) this.ed.mark(+m[1]); break; }
-      const now = performance.now(), wait = 1000 / 60 - (now - last);
-      if (wait > 1) await new Promise((res) => setTimeout(res, wait));
-      last = performance.now();
-    }
+      if (r.error) { this.print(`🐞 ${esc(r.error)}`, "err"); Sound.error(); const m = /^Line (\d+):/.exec(r.error); if (m) this.ed.mark(+m[1]); return false; }
+    }, (e) => this.print(`🐞 ${e.timeout ? "update() or draw() took too long. Is there a loop inside that never ends?" : "The game stopped."}`, "err"));
     if (token === this.gameToken) this.stopGame();
   }
   complete(stars) {

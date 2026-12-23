@@ -74,10 +74,12 @@ pre { background: #0b1026; border: 1px solid var(--line); border-radius: 8px; pa
 .node .ntype { font-size: 18px; margin-top: 2px; }
 .node .nstars { font-size: 12px; letter-spacing: -1px; margin-top: 2px; }
 .node.done { border-color: var(--good); }
-.node.current { border-color: var(--accent); box-shadow: 0 0 0 4px #ffc83d33, 0 0 22px #ffc83d66; animation: pulse 1.6s infinite; }
+.node.current { border-color: var(--accent); box-shadow: 0 0 0 4px #ffc83d33, 0 0 22px #ffc83d66; }
+/* the glow fades in and out by opacity, which the graphics chip can do without redrawing the map */
+.node.current::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; box-shadow: 0 0 0 8px #ffc83d22, 0 0 30px #ffc83d88; opacity: 0; animation: pulse 1.6s infinite; pointer-events: none; }
 .node.boss { width: 110px; height: 110px; border-color: #ff4d4d; }
 .node:disabled { background: #10163a; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 8px #ffc83d22, 0 0 30px #ffc83d88; } }
+@keyframes pulse { 50% { opacity: 1; } }
 .map-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 
 /* level screen */
@@ -282,7 +284,7 @@ pre { background: #0b1026; border: 1px solid var(--line); border-radius: 8px; pa
 .mini-tip { margin-top: 10px; background: #2a2200; border: 2px solid #8a6a1a; border-radius: 12px; padding: 10px 14px; font-size: 15px; line-height: 1.45; }
 .mini-parts { max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 6px; }
 .mini-parts h3 { font-family: var(--pixel); font-size: 12px; color: var(--accent); margin: 4px 0 6px; line-height: 1.6; }
-.mp { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-top: 10px; transition: border-color .5s, box-shadow .5s; }
+.mp { contain: content; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-top: 10px; transition: border-color .5s, box-shadow .5s; }
 .mp.lit { border-color: var(--accent); box-shadow: 0 0 18px #ffc83d66; transition: none; }
 .mp.bad { border-color: var(--bad); }
 .mp-head { display: flex; align-items: center; gap: 8px; }
