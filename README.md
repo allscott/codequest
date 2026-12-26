@@ -10,5 +10,8 @@ A game that teaches Python, level by level: 96 levels across 9 worlds, from `pri
 - 🎮 Every level says what it's for ("You're building..."), and text levels play out on a game screen driven by the player's real code
 - 🕹️ A mini-game after every boss that runs on the player's own level code, which they can tweak
 - Player profiles, XP, stars, badges; PIN-protected parent view with plain-English progress and real-world rewards
+- 📶 Works offline: open it once with wifi, wait for "Works without wifi" on the start screen, then play anywhere
+
+Everything the game needs is in this repo (Python itself is in `vendor/pyodide`). `sw.js` saves it in the browser. For a release, bump the version in `index.html` and `js/app.js`; add any new file to the list in `sw.js`.
 
 Play: https://allscott.github.io/codequest/

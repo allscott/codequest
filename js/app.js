@@ -1,8 +1,8 @@
 // Code Quest app: profiles, map, levels, rewards, parent view.
 (function () {
 "use strict";
-const VERSION = "1.8.1";
-const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
+const VERSION = "1.9.0";
+const PYODIDE_URL = (() => { try { return localStorage.getItem("cq.pyodideURL"); } catch (e) { return null; } })() || new URL("vendor/pyodide/", document.baseURI).href;
 const STORE_KEY = "codequest.v1";
 const WORLDS = window.CQ_WORLDS, LEVELS = window.CQ_LEVELS;
 const LEVEL_INDEX = Object.fromEntries(LEVELS.map((l, i) => [l.id, i]));
@@ -163,6 +163,19 @@ py.on((st) => {
   if (el) el.innerHTML = bootText(st);
   if ((S.screen === "level" || S.screen === "mini") && L) L.onPyStatus(st);
 });
+// Offline play: sw.js saves the whole game on this computer. The version in the address makes each release refresh the saved copy.
+let offline = "serviceWorker" in navigator ? "saving" : "no";
+function offlineText() { return { saving: "📥 Saving the game for offline play…", ready: "📶 Works without wifi on this computer", no: "" }[offline]; }
+function setOffline(s) { offline = s; const el = $("#offline-status"); if (el) el.textContent = offlineText(); }
+if (offline === "saving") {
+  navigator.serviceWorker.register("sw.js?v=" + VERSION).then((reg) => {
+    const sw = reg.installing;
+    if (sw) sw.addEventListener("statechange", () => { if (sw.state === "redundant" && !reg.active) setOffline("no"); });
+  }).catch((e) => { console.warn(e); if (!navigator.serviceWorker.controller) setOffline("no"); });
+  navigator.serviceWorker.ready.then(() => setOffline("ready"));
+  // ask Chrome-family browsers (which don't show a prompt) not to clear the saved game or progress when the disk fills up
+  if (navigator.userAgentData && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
 function bootText(st) {
   return st === "ready" ? "🐍 Python is ready!" : st === "error" ? "⚠️ Python couldn't load. Check the internet and refresh the page." : "🐍 Warming up Python…";
 }
@@ -255,6 +268,7 @@ function renderProfiles() {
     <h2 style="font-size:22px;margin-bottom:18px">Who's playing?</h2>
     <div class="profile-grid" id="pgrid"></div>
     <div class="boot-status" id="boot-status">${bootText(py.status)}</div>
+    <div class="boot-status" id="offline-status">${offlineText()}</div>
     <div class="parent-link"><button class="btn small ghost" id="to-parent">🔒 Parent view</button></div>
   </div>`;
   const grid = $("#pgrid");
